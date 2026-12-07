@@ -1,0 +1,12 @@
+build/
+managed_components/
+sdkconfig
+dependencies.lock
+sdkconfig.old
+build.log
+boot.log
+__pycache__/
+# the board's factory flash image (16 MB)
+factory-backup/
+# upstream documentation of the patched component
+firmware/components/espressif__esp_hosted/docs/
