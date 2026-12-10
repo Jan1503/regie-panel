@@ -132,7 +132,7 @@ static void build_music(void)
     lv_obj_set_pos(s_m_title, x, 180);
     s_m_sub = ui_label(s_music, F_TITLE, C_MUTED, "");
     lv_obj_set_width(s_m_sub, w);
-    lv_label_set_long_mode(s_m_sub, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(s_m_sub);
     lv_obj_align_to(s_m_sub, s_m_title, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
     s_m_clock = ui_label(s_music, F_BIG, C_TEXT, "");
     lv_obj_set_style_text_opa(s_m_clock, LV_OPA_60, 0);
@@ -172,7 +172,7 @@ static void build_clock(void)
     s_c_now = ui_label(s_clock, F_TITLE, C_TEXT, "");
     lv_obj_set_width(s_c_now, UI_W - 200);
     lv_obj_set_style_text_align(s_c_now, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(s_c_now, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(s_c_now);
     lv_obj_align(s_c_now, LV_ALIGN_BOTTOM_MID, 0, -50);
 }
 

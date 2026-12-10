@@ -46,6 +46,8 @@ void theme_init(void);
 lv_obj_t *ui_box(lv_obj_t *p);                                   // transparent container, no scroll
 lv_obj_t *ui_card(lv_obj_t *p);                                  // rounded panel
 lv_obj_t *ui_label(lv_obj_t *p, const lv_font_t *f, uint32_t color, const char *txt);
+// One line, cut with dots when too wide (dots alone keep wrapping while the height follows the text).
+void ui_dots(lv_obj_t *l);
 lv_obj_t *ui_btn(lv_obj_t *p, const char *sym, const char *txt, lv_event_cb_t cb, void *ud);   // pill
 lv_obj_t *ui_icon_btn(lv_obj_t *p, const char *sym, int size, lv_event_cb_t cb, void *ud);      // round
 lv_obj_t *ui_img_btn(lv_obj_t *p, const lv_image_dsc_t *icon, int size, lv_event_cb_t cb, void *ud);

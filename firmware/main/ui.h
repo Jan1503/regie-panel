@@ -24,8 +24,9 @@ typedef struct {
     void (*host)(void);       // verpixeld's panel data changed (any page)
 } page_def_t;
 
-enum { P_PLAY, P_HOME, P_FAVS, P_RADIO, P_MUSIC, P_LIBRARY, P_WALL, P_CAMS, P_MORE, P_COUNT };
-extern const page_def_t PAGE_PLAY, PAGE_HOME, PAGE_FAVS, PAGE_RADIO, PAGE_MUSIC, PAGE_LIBRARY, PAGE_WALL, PAGE_CAMS, PAGE_MORE;
+enum { P_PLAY, P_HOME, P_FAVS, P_RADIO, P_MUSIC, P_LIBRARY, P_WALL, P_STUDIO, P_CAMS, P_MORE, P_COUNT };
+extern const page_def_t PAGE_PLAY, PAGE_HOME, PAGE_FAVS, PAGE_RADIO, PAGE_MUSIC, PAGE_LIBRARY, PAGE_WALL, PAGE_STUDIO,
+    PAGE_CAMS, PAGE_MORE;
 
 void ui_goto(int page);
 int ui_page(void);
@@ -103,6 +104,8 @@ void ui_fmt_time(char *out, size_t cap, uint32_t ms);
 
 // Screensaver
 void ui_saver(bool on);
+void ui_screen_off(void);            // backlight off until the next touch (which does nothing else)
+bool ui_screen_dark(void);
 bool ui_saver_on(void);
 void ui_saver_hold(bool hold);       // a live view (camera) keeps the screensaver away
 void ui_backlight_apply(void);

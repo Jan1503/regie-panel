@@ -28,6 +28,8 @@ Waveshare ESP32-P4-NANO-WIFI6-DB **KIT-D**: ESP32-P4 (32 MB PSRAM, 16 MB flash),
 touch 1280×800, ES8311 with a speaker, Ethernet. The display needs its own 5 V cable. Pins, partitions and what was
 learnt on the way: [docs/hardware.md](docs/hardware.md).
 
+A laser-cut case of 3 mm wood for the wall, the table and the hand, with its generator: [case/](case/README.md).
+
 ## Build and flash
 
 ESP-IDF 5.5.6, from PowerShell:

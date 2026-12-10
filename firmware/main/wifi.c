@@ -25,6 +25,15 @@ static char s_ssid[33], s_pass[65], s_ip[16], s_cpver[24] = "?";
 static bool s_save_on_ip;
 static int s_retries;
 static volatile int s_ap_rssi, s_ap_chan;   // kept by monitor_task
+static uint8_t s_ap_bssid[6];
+// Roaming: with a weak signal the monitor scans for the network now and then; an access point of it that is
+// clearly stronger gets the panel (the config names its BSSID for that one connect, the next lost connection
+// takes any again).
+static volatile bool s_roam_scan, s_roaming, s_bssid_set;
+static int64_t s_roam_next;
+#define ROAM_BELOW  -67    // dBm: look for a better access point below this
+#define ROAM_GAIN   8      // dB: switch only to one this much stronger
+#define ROAM_EVERY  60     // s between two looks
 
 static void set_state(wifi_state_t st)
 {
@@ -54,7 +63,7 @@ static void save_creds(void)
     ESP_LOGI(TAG, "saved network \"%s\"", s_ssid);
 }
 
-static void start_connect(void)
+static void start_connect_to(const uint8_t *bssid)
 {
     wifi_config_t cfg = { 0 };
     strlcpy((char *)cfg.sta.ssid, s_ssid, sizeof(cfg.sta.ssid));
@@ -63,10 +72,40 @@ static void start_connect(void)
     cfg.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     cfg.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     cfg.sta.pmf_cfg.capable = true;
+    cfg.sta.rm_enabled = 1;    // 802.11k/v: the access points may point the panel to a better one
+    cfg.sta.btm_enabled = 1;
+    if (bssid) {
+        cfg.sta.bssid_set = true;
+        memcpy(cfg.sta.bssid, bssid, 6);
+    }
+    s_bssid_set = bssid != NULL;
     esp_wifi_set_config(WIFI_IF_STA, &cfg);
+}
+
+static void start_connect(void)
+{
+    start_connect_to(NULL);
     s_retries = 0;
     set_state(WIFI_ST_CONNECTING);
     esp_wifi_connect();
+}
+
+// The roaming scan's answer: the strongest access point of our network, if it beats the current one clearly.
+static void roam_pick(const wifi_ap_record_t *rec, int n)
+{
+    const wifi_ap_record_t *best = NULL;
+    for (int i = 0; i < n; i++)
+        if (!strcmp((const char *)rec[i].ssid, s_ssid) && (!best || rec[i].rssi > best->rssi)) best = &rec[i];
+    int now = s_ap_rssi;
+    if (!best || !memcmp(best->bssid, s_ap_bssid, 6) || best->rssi < now + ROAM_GAIN) {
+        ESP_LOGI(TAG, "roam: staying (%d dBm, best other %d dBm)", now, best ? best->rssi : 0);
+        return;
+    }
+    ESP_LOGW(TAG, "roam: %d dBm -> %02x:%02x:%02x:%02x:%02x:%02x at %d dBm ch %d", now, best->bssid[0], best->bssid[1],
+             best->bssid[2], best->bssid[3], best->bssid[4], best->bssid[5], best->rssi, best->primary);
+    start_connect_to(best->bssid);
+    s_roaming = true;
+    esp_wifi_disconnect();   // the disconnect event connects again, to that one
 }
 
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
@@ -76,6 +115,11 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         static wifi_ap_record_t rec[WIFI_MAX_APS];
         static wifi_ap_t aps[WIFI_MAX_APS];
         if (esp_wifi_scan_get_ap_records(&n, rec) != ESP_OK) n = 0;
+        if (s_roam_scan) {
+            s_roam_scan = false;
+            if (s_state == WIFI_ST_CONNECTED) roam_pick(rec, n);
+            return;
+        }
         int k = 0;
         for (int i = 0; i < n; i++) {
             if (!rec[i].ssid[0]) continue;  // hidden
@@ -100,6 +144,11 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             s_save_on_ip = false;
             set_state(WIFI_ST_FAILED);
             return;
+        }
+        if (s_roaming) {
+            s_roaming = false;   // the config names the stronger access point for this connect
+        } else if (s_bssid_set) {
+            start_connect_to(NULL);   // that one went: any access point of the network again
         }
         set_state(WIFI_ST_CONNECTING);
         esp_wifi_connect();   // saved network: keep trying
@@ -160,6 +209,7 @@ esp_err_t wifi_init(wifi_state_cb_t on_state)
 esp_err_t wifi_scan(wifi_scan_cb_t on_done)
 {
     s_scan_cb = on_done;
+    s_roam_scan = false;
     return esp_wifi_scan_start(NULL, false);
 }
 
@@ -212,7 +262,15 @@ static void monitor_task(void *arg)
         if (err == ESP_OK) {
             s_ap_rssi = ap.rssi;
             s_ap_chan = ap.primary;
+            memcpy(s_ap_bssid, ap.bssid, 6);
             fails = 0;
+            int64_t now = esp_timer_get_time();
+            if (ap.rssi < ROAM_BELOW && now >= s_roam_next) {
+                s_roam_next = now + ROAM_EVERY * 1000000LL;
+                wifi_scan_config_t sc = { .ssid = (uint8_t *)s_ssid, .show_hidden = false };
+                s_roam_scan = true;
+                if (esp_wifi_scan_start(&sc, false) != ESP_OK) s_roam_scan = false;
+            }
             continue;
         }
         if (s_state != WIFI_ST_CONNECTED) continue;   // it went meanwhile: no hang

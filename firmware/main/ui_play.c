@@ -187,10 +187,11 @@ static void build(lv_obj_t *root)
     lv_obj_set_style_pad_ver(s_badge, 4, 0);
     s_state = ui_label(row, F_SMALL, C_MUTED, "");
 
+    // one line that runs through slowly when the title is longer (LVGL only animates it then), in the
+    // middle of the space two lines used to take
     s_title = ui_label(col, F_H1, C_TEXT, "");
-    lv_obj_set_size(s_title, COL2_W, 104);
-    lv_label_set_long_mode(s_title, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_pos(s_title, 0, 44);
+    ui_marquee(s_title, COL2_W);
+    lv_obj_set_pos(s_title, 0, 44 + (104 - lv_font_get_line_height(F_H1)) / 2);
     s_sub = ui_label(col, F_BODY, C_MUTED, "");
     ui_marquee(s_sub, COL2_W);
     lv_obj_set_pos(s_sub, 0, 156);
@@ -228,10 +229,16 @@ static void build(lv_obj_t *root)
     s_vol_lbl = ui_label(vr, F_BODYB, C_TEXT, "");
     lv_obj_align(s_vol_lbl, LV_ALIGN_RIGHT_MID, 0, 0);
 
-    lv_obj_t *chips = ui_flex(col, LV_FLEX_FLOW_ROW, 10);
+    // a film's audio track can make the row wider than the column: it scrolls sideways then
+    lv_obj_t *chips = ui_scroll(col, LV_FLEX_FLOW_ROW, 10);
+    lv_obj_set_size(chips, COL2_W, LV_SIZE_CONTENT);
+    lv_obj_set_scrollbar_mode(chips, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_pos(chips, 0, 494);
     s_save = ui_chip(chips, LV_SYMBOL_PLUS " Remember", save_cb, NULL);
     s_track = ui_chip(chips, "Audio", track_cb, NULL);
+    lv_obj_t *tl = lv_obj_get_child_by_name(s_track, "txt");
+    lv_obj_set_style_max_width(tl, 260, 0);
+    ui_dots(tl);
     s_video = ui_chip(chips, LV_SYMBOL_VIDEO " Video on wall", video_cb, NULL);
     s_sleep = ui_chip(chips, "Sleep off", sleep_cb, NULL);
     lv_obj_set_hidden(s_track, true);

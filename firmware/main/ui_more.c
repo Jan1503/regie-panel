@@ -4,6 +4,7 @@
 //   Screen          brightness, turned by 180 degrees, screensaver (after, style, spectrum), weather place
 //   Wi-Fi           networks around, connect with the password, forget
 //   Servers         verpixeld's and go2rtc's address, the panel's name
+//   verpixeld       the server's state (uptime, frame rate, wall size), the panels it knows, restart rendering
 //   About           versions, addresses, memory, audio
 #include <stdio.h>
 #include <string.h>
@@ -20,12 +21,15 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_app_desc.h"
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #define NAV_W 212
-enum { S_ALARM, S_SPEAKERS, S_SCREEN, S_WIFI, S_NET, S_ABOUT, S_COUNT };
-static const char *const k_secs[S_COUNT] = { "Alarm", "Speakers", "Screen", "Wi-Fi", "Servers", "About" };
+enum { S_ALARM, S_SPEAKERS, S_SCREEN, S_WIFI, S_NET, S_VPX, S_ABOUT, S_COUNT };
+static const char *const k_secs[S_COUNT] = { "Alarm", "Speakers", "Screen", "Wi-Fi", "Servers", "verpixeld", "About" };
 static const char *const k_syms[S_COUNT] = { LV_SYMBOL_BELL, LV_SYMBOL_VOLUME_MAX, LV_SYMBOL_IMAGE, LV_SYMBOL_WIFI,
-                                             LV_SYMBOL_SHUFFLE, LV_SYMBOL_LIST };
+                                             LV_SYMBOL_SHUFFLE, LV_SYMBOL_DRIVE, LV_SYMBOL_LIST };
 
 static lv_obj_t *s_nav[S_COUNT], *s_sec[S_COUNT];
 static int s_cur = S_ALARM;
@@ -632,6 +636,26 @@ static void place_cb(lv_event_t *e)
     ui_entry("Weather: place (empty: no weather)", g_set.weather_place, "Use", place_done, place_typed);
 }
 
+static void off_cb(lv_event_t *e) { ui_screen_off(); }
+
+static void restart_task(void *arg)
+{
+    vTaskDelay(pdMS_TO_TICKS(600));
+    esp_restart();
+}
+
+static uint32_t s_restart_arm;
+static void restart_cb(lv_event_t *e)
+{
+    if (lv_tick_elaps(s_restart_arm) > 4000 || !s_restart_arm) {
+        s_restart_arm = lv_tick_get() | 1;
+        ui_toast("Tap again to restart the panel");
+        return;
+    }
+    ui_toast("Restarting\xE2\x80\xA6");
+    xTaskCreate(restart_task, "restart", 2048, NULL, 5, NULL);
+}
+
 static void build_screen(lv_obj_t *p)
 {
     lv_obj_t *b = row(p, "Brightness", NULL);
@@ -639,8 +663,11 @@ static void build_screen(lv_obj_t *p)
     s_scr_lbl = ui_label(b, F_BODYB, C_TEXT, "");
     lv_obj_set_width(s_scr_lbl, 80);
     lv_obj_set_style_text_align(s_scr_lbl, LV_TEXT_ALIGN_RIGHT, 0);
-    b = row(p, "Turned by 180\xC2\xB0", NULL);
-    s_flip = ui_chip(b, LV_SYMBOL_REFRESH " Turn", flip_cb, NULL);
+    // one row for turning, screen off and restart: Screen's eight rows then still fit without scrolling
+    b = row(p, "Panel", NULL);
+    s_flip = ui_btn(b, LV_SYMBOL_REFRESH, "Turn 180\xC2\xB0", flip_cb, NULL);
+    ui_btn(b, LV_SYMBOL_EYE_CLOSE, "Screen off", off_cb, NULL);
+    ui_btn(b, LV_SYMBOL_POWER, "Restart panel", restart_cb, NULL);
     ui_section(p, "SCREENSAVER");
     b = row(p, "Starts after", NULL);
     static const char *const at[5] = { "15 s", "30 s", "1 min", "5 min", "never" };
@@ -653,7 +680,7 @@ static void build_screen(lv_obj_t *p)
     b = row(p, "Weather", NULL);
     s_place = ui_chip(b, "Set place", place_cb, NULL);
     lv_obj_t *l = lv_obj_get_child(s_place, 0);
-    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(l);
     lv_obj_set_style_max_width(l, 420, 0);
     b = row(p, "Try the screensaver", NULL);
     ui_btn(b, LV_SYMBOL_EYE_OPEN, "Show", try_saver_cb, NULL);
@@ -840,7 +867,7 @@ static void net_row(lv_obj_t *p, const char *title, lv_obj_t **value, lv_event_c
     lv_obj_t *b = row(p, title, NULL);
     *value = ui_label(b, F_BODY, C_MUTED, "");
     lv_obj_set_style_max_width(*value, s_w - 440, 0);
-    lv_label_set_long_mode(*value, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(*value);
     ui_btn(b, LV_SYMBOL_EDIT, "Change", cb, NULL);
 }
 
@@ -897,6 +924,96 @@ static void build_about(lv_obj_t *p)
     hint(p, "Updates over the network come from verpixeld's panel list (OTA). Logs: the USB-C port.");
 }
 
+// ==== verpixeld ==================================================================================
+
+static lv_obj_t *s_vp_state, *s_vp_panels, *s_vp_restart;
+static uint32_t s_vp_arm;   // the restart button's first tap (a second one within 4 s restarts)
+
+static void vp_status_cb(int st, char *body, size_t len, void *ctx)
+{
+    cJSON *o = api_json(body);
+    cJSON *d = jget(o, "data");
+    if (st != 200 || !d) {
+        lv_label_set_text(s_vp_state, api_ready() ? "verpixeld does not answer." : "Needs verpixeld's address (Servers).");
+        cJSON_Delete(o);
+        return;
+    }
+    const char *fps = jstr(d, "fps");
+    char t[400];
+    snprintf(t, sizeof(t),
+             "Address  %s\nRunning for  %s\nWall  %s, %s fps\nSending to the wall  %s\nFilters on  %d%s",
+             api_base(), jstr(d, "uptimeFormatted"), jstr(d, "displayResolution"), fps[0] ? fps : "?",
+             jbool(d, "isStreaming", false) ? "yes" : "no", (int)jnum(d, "activeFiltersCount", 0),
+             jbool(d, "inContainer", false) ? "\nRuns in Docker" : "");
+    lv_label_set_text(s_vp_state, t);
+    cJSON_Delete(o);
+}
+
+static void vp_panels_cb(int st, char *body, size_t len, void *ctx)
+{
+    lv_obj_clean(s_vp_panels);
+    cJSON *o = api_json(body);
+    cJSON *p;
+    int n = 0;
+    cJSON_ArrayForEach(p, jget(o, "data")) {
+        const char *name = jstr(p, "name"), *host = jstr(p, "host"), *ver = jstr(p, "version");
+        bool online = jbool(p, "online", false), en = jbool(p, "enabled", true);
+        char meta[160];
+        snprintf(meta, sizeof(meta), "%s%s%s%s%s", name[0] ? host : "", name[0] && ver[0] ? " \xC2\xB7 " : "", ver,
+                 jbool(p, "audio", false) ? " \xC2\xB7 sound" : "", en ? "" : " \xC2\xB7 switched off");
+        lv_obj_t *r = ui_row_btn(s_vp_panels, online ? LV_SYMBOL_OK : LV_SYMBOL_CLOSE, name[0] ? name : host, meta, NULL, NULL);
+        lv_obj_t *sym = lv_obj_get_child(r, 0);
+        if (sym) lv_obj_set_style_text_color(sym, lv_color_hex(online ? C_GOOD : C_BAD), 0);
+        n++;
+    }
+    if (!n) ui_empty(s_vp_panels, st == 200 ? "No panels." : "The panel list did not load.");
+    cJSON_Delete(o);
+}
+
+static void vp_load(void)
+{
+    if (!api_ready()) {
+        vp_status_cb(-1, NULL, 0, NULL);
+        return;
+    }
+    api_get("/api/status", vp_status_cb, NULL);
+    api_get("/api/audio/pixtone/panels", vp_panels_cb, NULL);
+}
+
+static void vp_restart_cb(lv_event_t *e)
+{
+    if (!api_ready()) return;
+    if (!s_vp_arm || lv_tick_elaps(s_vp_arm) > 4000) {
+        s_vp_arm = lv_tick_get();
+        ui_text(s_vp_restart, "Tap again to restart");
+        return;
+    }
+    s_vp_arm = 0;
+    ui_text(s_vp_restart, "Restart rendering");
+    api_post("/api/system/restart-render", NULL, ok_cb, "Rendering restarts");
+}
+
+static void vp_refresh_cb(lv_event_t *e) { vp_load(); }
+
+static void build_vpx(lv_obj_t *p)
+{
+    lv_obj_t *c = ui_card(p);
+    lv_obj_set_size(c, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(c, 24, 0);
+    s_vp_state = ui_label(c, F_BODY, C_TEXT, "");
+    lv_obj_set_width(s_vp_state, LV_PCT(100));
+    lv_label_set_long_mode(s_vp_state, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_line_space(s_vp_state, 10, 0);
+    lv_obj_t *ops = ui_flex(p, LV_FLEX_FLOW_ROW, 10);
+    ui_btn(ops, LV_SYMBOL_REFRESH, "Refresh", vp_refresh_cb, NULL);
+    s_vp_restart = ui_btn(ops, LV_SYMBOL_POWER, "Restart rendering", vp_restart_cb, NULL);
+    ui_section(p, "PANELS");
+    s_vp_panels = ui_flex(p, LV_FLEX_FLOW_COLUMN, 8);
+    lv_obj_set_width(s_vp_panels, LV_PCT(100));
+    hint(p, "Restart rendering: the wall goes dark for a moment and starts its layout again. Panels are added in "
+            "verpixeld's web UI.");
+}
+
 // ==== page =======================================================================================
 
 static void show_sec(int s)
@@ -921,6 +1038,7 @@ static void show_sec(int s)
         else render_aps();
         break;
     case S_NET: render_net(); break;
+    case S_VPX: vp_load(); break;
     case S_ABOUT: render_about(); break;
     }
 }
@@ -945,7 +1063,7 @@ static void build(lv_obj_t *root)
     const int x = PAD + NAV_W;
     s_w = PAGE_W - x - PAD;
     void (*const builders[S_COUNT])(lv_obj_t *) = { build_alarm, build_speakers, build_screen, build_wifi, build_net,
-                                                    build_about };
+                                                    build_vpx, build_about };
     for (int i = 0; i < S_COUNT; i++) {
         s_sec[i] = ui_scroll(root, LV_FLEX_FLOW_COLUMN, 10);
         lv_obj_set_size(s_sec[i], s_w, PAGE_H);
@@ -970,6 +1088,7 @@ static void tick(void)
     else if (s_cur == S_SPEAKERS && !lv_obj_is_hidden(s_sync_box)) update_sync();
     else if (s_cur == S_WIFI) render_wifi_state();
     else if (s_cur == S_ABOUT) render_about();
+    else if (s_cur == S_VPX && n % 40 == 0) vp_load();   // every 10 s
 }
 
 const page_def_t PAGE_MORE = { .name = "More", .sym = LV_SYMBOL_SETTINGS, .build = build, .show = show, .tick = tick };

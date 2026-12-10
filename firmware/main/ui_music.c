@@ -42,6 +42,18 @@ static void q_done_cb(int st, char *body, size_t len, void *ctx)
     ui_queue_refresh();
 }
 
+typedef struct {
+    char *body, *play;
+} queued_t;
+
+static void video_then_add_cb(int st, char *body, size_t len, void *ctx)
+{
+    queued_t *q = ctx;
+    api_post("/api/music/queue", q->body, q_done_cb, q->play);
+    free(q->body);
+    free(q);
+}
+
 static void add(const cJSON *r, const char *where)
 {
     cJSON *o = cJSON_CreateObject();
@@ -54,18 +66,32 @@ static void add(const cJSON *r, const char *where)
     char *body = cJSON_PrintUnformatted(o);
     cJSON_Delete(o);
     char *play = NULL;
+    // a video result (also when the search fell back to the other kind) plays as video
+    bool vid = !strcmp(jstr(r, "type"), "video");
     if (!strcmp(where, "now")) {
         ui_host_takes_over();
         cJSON *p = cJSON_CreateObject();
         cJSON_AddStringToObject(p, "url", jstr(r, "url"));
         cJSON_AddStringToObject(p, "title", jstr(r, "title"));
         cJSON_AddStringToObject(p, "artist", jstr(r, "artist"));
-        cJSON_AddBoolToObject(p, "preferVideo", s_videos);
-        cJSON_AddBoolToObject(p, "audioOnly", !s_videos);
+        cJSON_AddBoolToObject(p, "preferVideo", vid);
+        cJSON_AddBoolToObject(p, "audioOnly", !vid);
         play = cJSON_PrintUnformatted(p);
         cJSON_Delete(p);
     }
-    api_post("/api/music/queue", body, q_done_cb, play);
+    // a video played now: the queue's Wall switch goes on first, so it starts on the wall (songs leave the
+    // switch as it is: with Wall on they play as video too)
+    if (play && vid && !ui_queue()->video) {
+        queued_t *q = malloc(sizeof(*q));
+        if (q) {
+            q->body = body;
+            q->play = play;
+            api_post("/api/music/queue/video?on=true", NULL, video_then_add_cb, q);
+            ui_on(s_qvideo, true);
+            body = NULL;
+        }
+    }
+    if (body) api_post("/api/music/queue", body, q_done_cb, play);
     free(body);
     const char *t = jstr(r, "title");
     bool busy = host_online() && g_host.state == PS_PLAYING && !ui_queue()->cur_title[0];
@@ -113,11 +139,11 @@ static void render_queue(void)
         lv_obj_set_size(row, LV_PCT(100), 56);
         lv_obj_t *t = ui_label(row, F_BODY, C_TEXT, q->items[i].title);
         lv_obj_set_width(t, RIGHT_W - 100);
-        lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+        ui_dots(t);
         lv_obj_align(t, LV_ALIGN_TOP_LEFT, 0, 2);
         lv_obj_t *a = ui_label(row, F_SMALL, C_MUTED, q->items[i].artist);
         lv_obj_set_width(a, RIGHT_W - 100);
-        lv_label_set_long_mode(a, LV_LABEL_LONG_MODE_DOTS);
+        ui_dots(a);
         lv_obj_align(a, LV_ALIGN_TOP_LEFT, 0, 30);
         lv_obj_t *x = ui_icon_btn(row, LV_SYMBOL_CLOSE, 44, q_rm_cb, (void *)(intptr_t)i);
         lv_obj_align(x, LV_ALIGN_RIGHT_MID, 0, 0);
@@ -290,7 +316,7 @@ static void render(void)
             int tx = THUMB_W + 26, tw = LEFT_W - tx - 3 * 62 - 20;
             lv_obj_t *t = ui_label(row, F_BODYB, C_TEXT, jstr(r, "title"));
             lv_obj_set_width(t, tw);
-            lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+            ui_dots(t);
             lv_obj_align(t, LV_ALIGN_TOP_LEFT, tx, 16);
             char meta[160];
             const char *ar = jstr(r, "artist"), *al = jstr(r, "album");
@@ -298,7 +324,7 @@ static void render(void)
                      dur[0] ? "  \xC2\xB7  " : "", dur);
             lv_obj_t *m = ui_label(row, F_SMALL, C_MUTED, meta);
             lv_obj_set_width(m, tw);
-            lv_label_set_long_mode(m, LV_LABEL_LONG_MODE_DOTS);
+            ui_dots(m);
             lv_obj_align(m, LV_ALIGN_TOP_LEFT, tx, 50);
             lv_obj_t *btns = ui_flex(row, LV_FLEX_FLOW_ROW, 8);
             lv_obj_align(btns, LV_ALIGN_RIGHT_MID, -10, 0);
@@ -351,7 +377,7 @@ static void build(lv_obj_t *root)
     lv_obj_set_style_border_width(s_search, 1, 0);
     lv_obj_set_style_border_color(s_search, lv_color_hex(C_LINE), 0);
     s_search_lbl = ui_label(s_search, F_BODY, C_MUTED, SEARCH_HINT);
-    lv_label_set_long_mode(s_search_lbl, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(s_search_lbl);
     lv_obj_set_flex_grow(s_search_lbl, 1);
     s_search_x = ui_icon_btn(s_search, LV_SYMBOL_CLOSE, 44, clear_cb, NULL);   // clears the search; its click stays its own
     lv_obj_set_flex_align(s_search_x, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -385,7 +411,7 @@ static void build(lv_obj_t *root)
     lv_obj_align(nl, LV_ALIGN_TOP_LEFT, 0, 40);
     s_qnow = ui_label(q, F_BODY, C_TEXT, "");
     lv_obj_set_width(s_qnow, RIGHT_W - 34);
-    lv_label_set_long_mode(s_qnow, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(s_qnow);
     lv_obj_align(s_qnow, LV_ALIGN_TOP_LEFT, 0, 72);
     s_qhead = ui_label(q, F_SMALL, C_ACCENT, "UP NEXT");
     lv_obj_align(s_qhead, LV_ALIGN_TOP_LEFT, 0, 116);

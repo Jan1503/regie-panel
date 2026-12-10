@@ -24,6 +24,8 @@ static const char *TAG = "api";
 struct api_conn {
     esp_http_client_handle_t c;
     char origin[100];
+    int timeout_ms;    // 0: 8 s
+    bool once;         // no second try on a new connection (the request must not run twice)
 };
 
 typedef struct {
@@ -184,7 +186,7 @@ int api_conn_fetch(api_conn_t *k, const char *method, const char *url, const cha
     if (!k->c) {
         esp_http_client_config_t cfg = {
             .url = url,
-            .timeout_ms = 8000,
+            .timeout_ms = k->timeout_ms > 0 ? k->timeout_ms : 8000,
             .buffer_size = 4096,
             .buffer_size_tx = 2048,
             .keep_alive_enable = true,
@@ -203,6 +205,10 @@ int api_conn_fetch(api_conn_t *k, const char *method, const char *url, const cha
     strlcpy(m, method, sizeof(m));
     for (int hop = 0; hop < 5; hop++) {
         bool ok = attempt(k, m, strcmp(m, "GET") ? body : NULL, &status, out, len, max);
+        if (!ok && k->once) {
+            esp_http_client_close(k->c);
+            return -1;
+        }
         if (!ok) {   // a kept connection the server closed meanwhile: once more on a new one
             esp_http_client_close(k->c);
             ok = attempt(k, m, strcmp(m, "GET") ? body : NULL, &status, out, len, max);
@@ -276,6 +282,63 @@ static void submit(const char *method, const char *path, const char *body, api_c
 void api_get(const char *path, api_cb_t cb, void *ctx) { submit("GET", path, NULL, cb, ctx); }
 void api_post(const char *path, const char *json, api_cb_t cb, void *ctx) { submit("POST", path, json ? json : "", cb, ctx); }
 void api_delete(const char *path, api_cb_t cb, void *ctx) { submit("DELETE", path, NULL, cb, ctx); }
+void api_put(const char *path, const char *json, api_cb_t cb, void *ctx) { submit("PUT", path, json ? json : "", cb, ctx); }
+
+// ---- long requests ------------------------------------------------------------------------------
+
+typedef struct {
+    job_t j;
+    int timeout_ms;
+} long_job_t;
+
+static void long_task(void *arg)
+{
+    long_job_t *l = arg;
+    api_conn_t *k = api_conn_new();
+    char *out = NULL;
+    size_t len = 0;
+    int st = -1;
+    if (k) {
+        k->timeout_ms = l->timeout_ms;
+        k->once = true;
+        st = api_conn_fetch(k, l->j.method, l->j.url, l->j.body, &out, &len, MAX_BODY);
+        conn_drop(k);
+        free(k);
+    }
+    if (st < 0 || st >= 400) ESP_LOGW(TAG, "%s %s: %d (long)", l->j.method, l->j.url, st);
+    if (l->j.cb) {
+        lvgl_port_lock(0);
+        l->j.cb(st, out, len, l->j.ctx);
+        lvgl_port_unlock();
+    }
+    free(out);
+    free(l->j.url);
+    free(l->j.body);
+    free(l);
+    vTaskDelete(NULL);
+}
+
+bool api_post_long(const char *path, const char *json, int timeout_ms, api_cb_t cb, void *ctx)
+{
+    char url[600];
+    if (!api_url(path, url, sizeof(url))) return false;
+    long_job_t *l = ps_malloc(sizeof(*l));
+    if (!l) return false;
+    memset(l, 0, sizeof(*l));
+    strlcpy(l->j.method, "POST", sizeof(l->j.method));
+    l->j.url = ps_strdup(url);
+    l->j.body = ps_strdup(json ? json : "");
+    l->j.cb = cb;
+    l->j.ctx = ctx;
+    l->timeout_ms = timeout_ms;
+    if (xTaskCreatePinnedToCoreWithCaps(long_task, "apilong", 8192, l, 4, NULL, 0, MALLOC_CAP_SPIRAM) != pdPASS) {
+        free(l->j.url);
+        free(l->j.body);
+        free(l);
+        return false;
+    }
+    return true;
+}
 
 void api_init(void)
 {
@@ -318,5 +381,6 @@ const char *jfail(const cJSON *o)
     const cJSON *s = jget(o, "success");
     if (!cJSON_IsFalse(s)) return NULL;
     const char *m = jstr(o, "message");
+    if (!m[0]) m = jstr(o, "error");   // verpixeld's ApiResponse and several endpoints say it there
     return m[0] ? m : "failed";
 }

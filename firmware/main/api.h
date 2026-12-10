@@ -18,6 +18,10 @@ bool api_ready(void);
 void api_get(const char *path, api_cb_t cb, void *ctx);
 void api_post(const char *path, const char *json, api_cb_t cb, void *ctx);
 void api_delete(const char *path, api_cb_t cb, void *ctx);
+void api_put(const char *path, const char *json, api_cb_t cb, void *ctx);
+// A slow POST (an AI picture takes up to a minute) on its own connection and task, never sent twice; cb as above.
+// false when it could not start (cb not called).
+bool api_post_long(const char *path, const char *json, int timeout_ms, api_cb_t cb, void *ctx);
 
 // Blocking fetch for other tasks (no LVGL lock). *out: PSRAM, NUL-terminated, free() it. Returns the status
 // or -1. max: largest body taken.

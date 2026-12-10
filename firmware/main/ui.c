@@ -22,7 +22,8 @@
 static const char *TAG = "ui";
 
 static const page_def_t *const k_pages[P_COUNT] = {
-    &PAGE_PLAY, &PAGE_HOME, &PAGE_FAVS, &PAGE_RADIO, &PAGE_MUSIC, &PAGE_LIBRARY, &PAGE_WALL, &PAGE_CAMS, &PAGE_MORE,
+    &PAGE_PLAY, &PAGE_HOME, &PAGE_FAVS, &PAGE_RADIO, &PAGE_MUSIC, &PAGE_LIBRARY, &PAGE_WALL, &PAGE_STUDIO, &PAGE_CAMS,
+    &PAGE_MORE,
 };
 
 static lv_obj_t *s_rail, *s_rail_btn[P_COUNT], *s_rail_ind, *s_top, *s_title, *s_clock, *s_wifi, *s_link, *s_link_dot;
@@ -841,7 +842,7 @@ void ui_entry_hints(const char *const *items, int n, void (*pick)(int))
     for (int i = 0; i < n && i < 6; i++) {
         lv_obj_t *c = ui_chip(s_entry_hints, items[i], hint_cb, (void *)(intptr_t)i);
         lv_obj_t *l = lv_obj_get_child(c, 0);
-        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+        ui_dots(l);
         lv_obj_set_style_max_width(l, 400, 0);
     }
 }
@@ -895,7 +896,7 @@ void ui_pick(const char *title, const char *const *labels, const char *const *me
         lv_obj_set_style_radius(b, 14, 0);
         lv_obj_set_flex_align(b, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_t *l = ui_label(b, F_BODY, C_TEXT, labels[i]);
-        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+        ui_dots(l);
         lv_obj_set_flex_grow(l, 1);
         if (metas && metas[i] && metas[i][0]) ui_label(b, F_SMALL, C_MUTED, metas[i]);
         if (i == on) ui_on(b, true);
@@ -908,6 +909,8 @@ void ui_pick(const char *title, const char *const *labels, const char *const *me
 
 static bool s_saver;
 static int s_bl_last = -1;
+static bool s_dark;            // "Screen off": backlight off until a touch
+static lv_obj_t *s_dark_cover;  // takes that touch, so it only wakes the screen
 
 void ui_backlight_apply(void)
 {
@@ -916,6 +919,7 @@ void ui_backlight_apply(void)
     if (pb > 0 && pb <= 100 && host_online()) v = v * pb / 100;
     if (ui_alert_active()) v = 100;
     if (v < 3) v = 3;
+    if (s_dark && !ui_alert_active()) v = 0;
     if (v != s_bl_last) {
         s_bl_last = v;
         display_backlight(v);
@@ -923,6 +927,36 @@ void ui_backlight_apply(void)
 }
 
 bool ui_saver_on(void) { return s_saver; }
+
+static void dark_end(void)
+{
+    if (!s_dark) return;
+    s_dark = false;
+    lv_obj_set_hidden(s_dark_cover, true);
+    lv_display_trigger_activity(NULL);
+    ui_backlight_apply();
+}
+
+static void dark_cb(lv_event_t *e) { dark_end(); }   // on release: the whole touch stays on the cover
+
+void ui_screen_off(void)
+{
+    if (!s_dark_cover) {
+        s_dark_cover = ui_box(lv_layer_top());
+        lv_obj_set_size(s_dark_cover, UI_W, UI_H);
+        lv_obj_set_style_bg_color(s_dark_cover, lv_color_hex(0x000000), 0);
+        lv_obj_set_style_bg_opa(s_dark_cover, LV_OPA_COVER, 0);
+        lv_obj_add_flag(s_dark_cover, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(s_dark_cover, dark_cb, LV_EVENT_RELEASED, NULL);
+    }
+    ui_saver(false);
+    s_dark = true;
+    lv_obj_set_hidden(s_dark_cover, false);
+    lv_obj_move_foreground(s_dark_cover);
+    ui_backlight_apply();
+}
+
+bool ui_screen_dark(void) { return s_dark; }
 
 static bool s_saver_hold;
 void ui_saver_hold(bool hold) { s_saver_hold = hold; }
@@ -984,7 +1018,8 @@ static void tick_cb(lv_timer_t *t)
         g_where = "tick: backlight2";
         ui_backlight_apply();
         uint32_t idle = lv_display_get_inactive_time(NULL);
-        if (!s_saver && !s_saver_hold && !ui_alert_active() && g_set.saver_seconds > 0 && idle > (uint32_t)g_set.saver_seconds * 1000 &&
+        if (s_dark && ui_alert_active()) dark_end();   // the doorbell: the screen comes on
+        if (!s_saver && !s_dark && !s_saver_hold && !ui_alert_active() && g_set.saver_seconds > 0 && idle > (uint32_t)g_set.saver_seconds * 1000 &&
             lv_obj_is_hidden(s_entry) && lv_obj_is_hidden(s_pick))
             ui_saver(true);
     }

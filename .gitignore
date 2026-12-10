@@ -10,3 +10,4 @@ __pycache__/
 factory-backup/
 # upstream documentation of the patched component
 firmware/components/espressif__esp_hosted/docs/
+flash.log

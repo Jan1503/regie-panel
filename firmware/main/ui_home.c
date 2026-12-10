@@ -29,6 +29,7 @@ static int64_t s_quiet_until;          // no refresh while a change is on its wa
 static int s_tick;
 static lv_obj_t *s_door_img[DOOR_CAMS];   // the Door view's cameras (live while it shows)
 static int s_door_n, s_door_w, s_door_h;
+static lv_obj_t *s_door_cfg;              // the Door view's button that chooses its cameras
 
 // the sheet's entity
 static struct {
@@ -205,7 +206,7 @@ static void open_sheet(const cJSON *t)
     lv_obj_set_style_image_recolor(ic, lv_color_hex(jbool(t, "on", false) ? C_WARN : C_ACCENT), 0);
     lv_obj_set_style_image_recolor_opa(ic, LV_OPA_COVER, 0);
     lv_obj_t *nm = ui_label(head, F_TITLE, C_TEXT, s_sh.name);
-    lv_label_set_long_mode(nm, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(nm);
     lv_obj_set_width(nm, 470);
 
     char st[100];
@@ -323,14 +324,14 @@ static lv_obj_t *make_tile(const cJSON *t)
     lv_obj_t *nm = ui_label(b, F_TILE, C_TEXT, jstr(t, "name"));
     lv_obj_set_width(nm, TILE_W - 28);
     lv_obj_set_height(nm, 44);
-    lv_label_set_long_mode(nm, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(nm);
     lv_obj_align(nm, LV_ALIGN_TOP_LEFT, 0, 46);
 
     char st[100];
     state_text(t, st, sizeof(st));
     lv_obj_t *sl = ui_label(b, F_TINY, C_MUTED, st);
     lv_obj_set_width(sl, TILE_W - 28);
-    lv_label_set_long_mode(sl, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(sl);
     lv_obj_align(sl, LV_ALIGN_BOTTOM_LEFT, 0, 2);
 
     ui_on(b, on);
@@ -363,6 +364,119 @@ static void ago_text(long secs, char *out, size_t cap)
     else snprintf(out, cap, "%ld days ago", secs / 86400);
 }
 
+// The Door view with one camera: the picture fills the page under the chips, the title, the last ring and the
+// camera's name stand in a narrow column right of it. Everything else (rooms, two cameras) has the title row on top.
+#define DOOR1_W 992     // 16:9, whole 16 px blocks for the hardware decoder
+#define DOOR1_H 560
+#define SIDE_X  (PAD + 4 + DOOR1_W + 16)
+
+static void door_layout(int mode)   // 0: the usual rows, 1: one big camera, 2: the door with the title row
+{
+    lv_obj_set_hidden(s_door_cfg, mode == 0);
+    lv_obj_set_style_pad_bottom(s_grid, mode == 1 ? 0 : 24, 0);
+    if (mode == 1) {
+        lv_obj_set_pos(s_grid, PAD + 4, CHIPS_H + 16);
+        lv_obj_set_size(s_grid, DOOR1_W + 4, PAGE_H - CHIPS_H - 16);
+        lv_obj_set_pos(s_name, SIDE_X, CHIPS_H + 12);
+        lv_obj_set_width(s_climate, PAGE_W - SIDE_X - PAD);
+        lv_label_set_long_mode(s_climate, LV_LABEL_LONG_WRAP);
+        lv_obj_align(s_climate, LV_ALIGN_TOP_LEFT, SIDE_X, CHIPS_H + 60);
+        lv_obj_align(s_door_cfg, LV_ALIGN_TOP_LEFT, SIDE_X, PAGE_H - 52 - 12);
+        return;
+    }
+    lv_obj_set_pos(s_grid, PAD + 4, CHIPS_H + 66);
+    lv_obj_set_size(s_grid, PAGE_W - 2 * PAD, PAGE_H - CHIPS_H - 70);
+    lv_obj_set_pos(s_name, PAD + 4, CHIPS_H + 18);
+    lv_obj_set_width(s_climate, LV_SIZE_CONTENT);
+    lv_obj_align(s_climate, LV_ALIGN_TOP_RIGHT, mode == 2 ? -PAD - 4 - 52 - 16 : -PAD - 4, CHIPS_H + 22);
+    lv_obj_align(s_door_cfg, LV_ALIGN_TOP_RIGHT, -PAD - 4, CHIPS_H + 10);
+}
+
+// choosing the door's cameras: the first, then an optional second (every camera HA has)
+#define PICK_CAMS 32
+static char s_pc_id[PICK_CAMS][80], s_pc_nm[PICK_CAMS][80];
+static const char *s_pc_lbl[PICK_CAMS + 1], *s_pc_meta[PICK_CAMS + 1];
+static int s_pc_n, s_pc_first, s_pc_on[2];
+
+static void door_saved_cb(int st, char *body, size_t len, void *ctx)
+{
+    cJSON *o = api_json(body);
+    bool ok = st == 200 && jbool(o, "success", false);
+    cJSON_Delete(o);
+    if (!ok) {
+        ui_toast_err(st == 404 ? "Update verpixeld to set the door's cameras" : "verpixeld did not take the cameras");
+        return;
+    }
+    ui_toast("Door cameras set");
+    if (!strcmp(s_area, DOOR)) {
+        s_hash = 0;
+        load_area(DOOR);
+    }
+}
+
+static void pick_second(int i)
+{
+    cJSON *o = cJSON_CreateObject(), *a = cJSON_AddArrayToObject(o, "cameras");
+    cJSON_AddItemToArray(a, cJSON_CreateString(s_pc_id[s_pc_first]));
+    if (i > 0 && i - 1 != s_pc_first) cJSON_AddItemToArray(a, cJSON_CreateString(s_pc_id[i - 1]));
+    char *json = cJSON_PrintUnformatted(o);
+    cJSON_Delete(o);
+    api_post("/api/panel/home/door/settings", json, door_saved_cb, NULL);
+    free(json);
+}
+
+static void second_list(void *unused)
+{
+    s_pc_lbl[0] = "Only this one";
+    s_pc_meta[0] = s_pc_nm[s_pc_first];
+    for (int k = 0; k < s_pc_n; k++) {
+        s_pc_lbl[k + 1] = s_pc_nm[k];
+        s_pc_meta[k + 1] = s_pc_id[k];
+    }
+    ui_pick("Second door camera", s_pc_lbl, s_pc_meta, s_pc_n + 1, s_pc_on[1] + 1, pick_second);
+}
+
+static void pick_first(int i)
+{
+    s_pc_first = i;
+    lv_async_call(second_list, NULL);   // the list is built again, not from inside its own button's event
+}
+
+static void cams_cb(int st, char *body, size_t len, void *ctx)
+{
+    cJSON *o = api_json(body);
+    if (st != 200 || !o) {
+        cJSON_Delete(o);
+        ui_toast_err(st == 404 ? "Update verpixeld to set the door's cameras" : "verpixeld did not answer");
+        return;
+    }
+    s_pc_n = 0;
+    s_pc_on[0] = s_pc_on[1] = -1;
+    cJSON *c;
+    cJSON_ArrayForEach(c, jget(o, "cameras")) {
+        if (s_pc_n == PICK_CAMS) break;
+        strlcpy(s_pc_id[s_pc_n], jstr(c, "id"), sizeof(s_pc_id[0]));
+        strlcpy(s_pc_nm[s_pc_n], jstr(c, "name"), sizeof(s_pc_nm[0]));
+        int k = 0;
+        cJSON *ch;
+        cJSON_ArrayForEach(ch, jget(o, "chosen")) {
+            if (k < 2 && cJSON_IsString(ch) && !strcmp(ch->valuestring, s_pc_id[s_pc_n])) s_pc_on[k] = s_pc_n;
+            k++;
+        }
+        s_pc_lbl[s_pc_n] = s_pc_nm[s_pc_n];
+        s_pc_meta[s_pc_n] = s_pc_id[s_pc_n];
+        s_pc_n++;
+    }
+    cJSON_Delete(o);
+    if (!s_pc_n) {
+        ui_toast_err("Home Assistant has no cameras");
+        return;
+    }
+    ui_pick("Door camera", s_pc_lbl, s_pc_meta, s_pc_n, s_pc_on[0], pick_first);
+}
+
+static void door_cfg_cb(lv_event_t *e) { api_get("/api/panel/home/cameras", cams_cb, NULL); }
+
 static void door_cb(int st, char *body, size_t len, void *ctx)
 {
     if ((uint32_t)(uintptr_t)ctx != s_req) return;
@@ -379,7 +493,14 @@ static void door_cb(int st, char *body, size_t len, void *ctx)
         ago_text(now - last, a, sizeof(a));
         snprintf(t, sizeof(t), "Last ring %s", a);
     }
-    lv_label_set_text(s_climate, t);
+    int n = cJSON_GetArraySize(jget(o, "cameras"));
+    if (n == 1) {   // the side column: the ring, then the camera's name
+        char t2[200];
+        snprintf(t2, sizeof(t2), "%s\n\n%s", t, jstr(cJSON_GetArrayItem(jget(o, "cameras"), 0), "name"));
+        lv_label_set_text(s_climate, t2);
+    } else {
+        lv_label_set_text(s_climate, t);
+    }
     // the time moves on; only the cameras decide whether the view is built again
     char *cams = cJSON_PrintUnformatted(jget(o, "cameras"));
     uint32_t h = hash(cams);
@@ -391,20 +512,21 @@ static void door_cb(int st, char *body, size_t len, void *ctx)
     s_hash = h;
     lv_obj_clean(s_grid);
     s_door_n = 0;
-    int n = cJSON_GetArraySize(jget(o, "cameras"));
+    door_layout(n == 1 ? 1 : 2);
     if (!n) ui_empty(s_grid, "No door camera known (a HA doorbell's camera, or set them in verpixeld).");
-    s_door_w = n == 1 ? PAGE_W - 2 * PAD - 8 : (PAGE_W - 2 * PAD - 8 - 18) / 2;
-    s_door_h = s_door_w * 9 / 16;
-    if (s_door_h > PAGE_H - CHIPS_H - 70 - 40) {
-        s_door_h = PAGE_H - CHIPS_H - 70 - 40;
-        if (n == 1) s_door_w = s_door_h * 16 / 9;
+    if (n == 1) {
+        s_door_w = DOOR1_W;
+        s_door_h = DOOR1_H;
+    } else {
+        s_door_w = (PAGE_W - 2 * PAD - 8 - 18) / 2 / 16 * 16;
+        s_door_h = s_door_w * 9 / 16 / 16 * 16;
     }
     cJSON *c;
     cJSON_ArrayForEach(c, jget(o, "cameras")) {
         if (s_door_n == DOOR_CAMS) break;
         lv_obj_t *col = ui_flex(s_grid, LV_FLEX_FLOW_COLUMN, 8);
         lv_obj_t *pic = ui_pic(col, s_door_w, s_door_h, icon(IC_CAMERA, 72));
-        ui_label(col, F_SMALL, C_MUTED, jstr(c, "name"));
+        if (n > 1) ui_label(col, F_SMALL, C_MUTED, jstr(c, "name"));
         s_door_img[s_door_n++] = ui_pic_img(pic);
     }
     cJSON_Delete(o);
@@ -491,13 +613,13 @@ static void detectors_cb(int st, char *body, size_t len, void *ctx)
         lv_obj_t *nm = ui_label(r, F_TILE, C_TEXT, room[0] ? room : "No room");
         lv_obj_set_width(nm, DET_W - 28);
         lv_obj_set_height(nm, 44);
-        lv_label_set_long_mode(nm, LV_LABEL_LONG_MODE_DOTS);
+        ui_dots(nm);
         lv_obj_align(nm, LV_ALIGN_TOP_LEFT, 0, 40);
         char st[120];
         snprintf(st, sizeof(st), "%s", alarm ? "SMOKE!" : !avail ? "Unavailable" : notes[0] ? notes : "Clear");
         lv_obj_t *sl = ui_label(r, alarm ? F_BODYB : F_SMALL, col, st);
         lv_obj_set_width(sl, DET_W - 28);
-        lv_label_set_long_mode(sl, LV_LABEL_LONG_MODE_DOTS);
+        ui_dots(sl);
         lv_obj_align(sl, LV_ALIGN_BOTTOM_LEFT, 0, 2);
     }
     lv_obj_update_layout(s_grid);
@@ -546,6 +668,7 @@ static void load_area(const char *id)
         strlcpy(s_area, id, sizeof(s_area));
         s_hash = 0;
         s_door_n = 0;
+        door_layout(strcmp(id, DOOR) ? 0 : 2);
         lv_obj_set_style_text_color(s_climate, lv_color_hex(C_MUTED), 0);
         lv_obj_clean(s_grid);
         ui_empty(s_grid, "Loading\xE2\x80\xA6");
@@ -655,6 +778,9 @@ static void build(lv_obj_t *root)
 
     s_grid = ui_grid(root, PAGE_W - 2 * PAD, PAGE_H - CHIPS_H - 70);
     lv_obj_set_pos(s_grid, PAD + 4, CHIPS_H + 66);
+
+    s_door_cfg = ui_icon_btn(root, LV_SYMBOL_SETTINGS, 52, door_cfg_cb, NULL);
+    lv_obj_set_hidden(s_door_cfg, true);
 }
 
 static void show(void)

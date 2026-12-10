@@ -246,7 +246,7 @@ static void build(lv_obj_t *root)
     s_up = ui_icon_btn(bar, LV_SYMBOL_UP, 48, up_cb, NULL);
     s_path = ui_label(bar, F_BODYB, C_TEXT, "Media");
     lv_obj_set_width(s_path, PAGE_W - 2 * PAD - 120 - 300);
-    lv_label_set_long_mode(s_path, LV_LABEL_LONG_MODE_DOTS);   // one line
+    ui_dots(s_path);   // one line
     lv_obj_set_height(s_path, lv_font_get_line_height(F_BODYB));
     lv_obj_t *right = ui_flex(root, LV_FLEX_FLOW_ROW, 10);
     lv_obj_align(right, LV_ALIGN_TOP_RIGHT, -PAD, 0);

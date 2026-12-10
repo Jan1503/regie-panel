@@ -12,6 +12,9 @@
 #include "board.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_debug_helpers.h"
 #include "esp_rom_sys.h"
 #include "esp_check.h"
@@ -62,6 +65,9 @@ esp_err_t display_backlight(int percent)
 
 volatile uint32_t g_flushes, g_flush_in;
 static volatile int64_t s_flush_t, s_flush_max, s_call_max;   // PPA rotate: submit to done / time in the call (diagnostics)
+static volatile bool s_flush_busy;   // a PPA flush is under way (flush_done clears it)
+static int s_flush_lost;              // flushes in a row whose end never came
+
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
     g_flush_in++;
@@ -100,6 +106,7 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
         op.out.block_offset_y = area->x1;
     }
     s_flush_t = esp_timer_get_time();
+    s_flush_busy = true;
     esp_err_t err = ppa_do_scale_rotate_mirror(s_ppa, &op);
     int64_t call = esp_timer_get_time() - s_flush_t;
     if (call > s_call_max) s_call_max = call;
@@ -107,14 +114,38 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "PPA rotate %ldx%ld at %ld,%ld: %s", (long)w, (long)h, (long)area->x1, (long)area->y1,
                  esp_err_to_name(err));
+        s_flush_busy = false;
         lv_display_flush_ready(disp);
     }
+}
+
+// LVGL waits for a flush in an empty loop: a PPA end that never comes froze the panel (2026-12-10, the task
+// watchdog showed taskLVGL in wait_for_flushing for minutes). Wait here instead, giving the CPU away, and give up
+// after 250 ms; three lost flushes in a row restart the panel rather than leave it frozen.
+static void flush_wait_cb(lv_display_t *disp)
+{
+    int64_t t0 = esp_timer_get_time();
+    while (s_flush_busy) {
+        int64_t d = esp_timer_get_time() - t0;
+        if (d > 250000) {
+            s_flush_busy = false;
+            ESP_LOGE(TAG, "PPA flush did not end (%d in a row, %lu flushes)", ++s_flush_lost, (unsigned long)g_flushes);
+            if (s_flush_lost >= 3) {
+                ESP_LOGE(TAG, "the PPA hangs: restarting");
+                esp_restart();
+            }
+            return;
+        }
+        if (d > 2000) vTaskDelay(1);
+    }
+    s_flush_lost = 0;
 }
 
 static bool IRAM_ATTR flush_done(ppa_client_handle_t c, ppa_event_data_t *ev, void *user_data)
 {
     int64_t d = esp_timer_get_time() - s_flush_t;
     if (d > s_flush_max) s_flush_max = d;
+    s_flush_busy = false;
     if (user_data) lv_display_flush_ready(user_data);
     return false;
 }
@@ -328,6 +359,7 @@ esp_err_t display_init(void)
     lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(s_disp, b1, b2, bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(s_disp, flush_cb);
+    lv_display_set_flush_wait_cb(s_disp, flush_wait_cb);
     lv_display_add_event_cb(s_disp, rounder_cb, LV_EVENT_INVALIDATE_AREA, NULL);
     lv_display_add_event_cb(s_disp, refr_cb, LV_EVENT_REFR_START, NULL);
     lv_display_add_event_cb(s_disp, refr_cb, LV_EVENT_REFR_READY, NULL);

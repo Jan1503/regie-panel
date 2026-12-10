@@ -62,6 +62,20 @@ static bool direct_ok(lv_obj_t *img)
     }
     lv_area_t a, p;
     lv_obj_get_coords(img, &a);
+    // nothing on the screen itself lies over img either (e.g. the canvas editor, a full-screen overlay): a
+    // later sibling of one of img's ancestors that is shown and overlaps it. img's own later siblings are
+    // left out of the blit (holes), so start one level up.
+    for (lv_obj_t *o = lv_obj_get_parent(img); o && lv_obj_get_parent(o); o = lv_obj_get_parent(o)) {
+        lv_obj_t *par = lv_obj_get_parent(o);
+        uint32_t n = lv_obj_get_child_count(par);
+        for (uint32_t i = lv_obj_get_index(o) + 1; i < n; i++) {
+            lv_obj_t *c = lv_obj_get_child(par, i);
+            lv_area_t ca;
+            if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+            lv_obj_get_coords(c, &ca);
+            if (ca.x1 <= a.x2 && ca.x2 >= a.x1 && ca.y1 <= a.y2 && ca.y2 >= a.y1) return false;
+        }
+    }
     lv_obj_get_coords(lv_obj_get_parent(img), &p);
     lv_display_t *d = lv_obj_get_display(img);
     return a.x1 >= 0 && a.y1 >= 0 && a.x2 < lv_display_get_horizontal_resolution(d) && a.y2 < lv_display_get_vertical_resolution(d)

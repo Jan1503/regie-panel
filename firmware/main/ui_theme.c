@@ -142,6 +142,12 @@ lv_obj_t *ui_label(lv_obj_t *p, const lv_font_t *f, uint32_t color, const char *
     return l;
 }
 
+void ui_dots(lv_obj_t *l)
+{
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_max_height(l, lv_font_get_line_height(lv_obj_get_style_text_font(l, LV_PART_MAIN)), 0);
+}
+
 static void add_btn_styles(lv_obj_t *b, lv_style_t *base)
 {
     lv_obj_remove_style_all(b);
@@ -356,14 +362,14 @@ lv_obj_t *ui_tile(lv_obj_t *p, int w, int pic_h, const char *title, const char *
     lv_obj_t *n = ui_label(t, F_TILE, C_TEXT, title);
     lv_obj_set_width(n, w - 24);
     // one line, cut with "...": running text kept LVGL redrawing all visible tiles all the time
-    lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(n);
     lv_obj_set_height(n, lv_font_get_line_height(F_TILE));
     lv_obj_set_pos(n, 12, pic_h + 10);
     lv_obj_set_name(n, "title");
     if (meta) {
         lv_obj_t *m = ui_label(t, F_TINY, C_MUTED, meta);
         lv_obj_set_width(m, w - 24);
-        lv_label_set_long_mode(m, LV_LABEL_LONG_MODE_DOTS);
+        ui_dots(m);
         lv_obj_set_height(m, lv_font_get_line_height(F_TINY));
         lv_obj_set_pos(m, 12, pic_h + 34);
         lv_obj_set_name(m, "meta");
@@ -446,13 +452,13 @@ lv_obj_t *ui_row_btn(lv_obj_t *p, const char *sym, const char *title, const char
         lv_obj_set_width(i, 30);
     }
     lv_obj_t *n = ui_label(b, F_BODY, C_TEXT, title);
-    lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(n);
     lv_obj_set_flex_grow(n, 1);
     lv_obj_set_name(n, "title");
     if (meta && meta[0]) {
         lv_obj_t *m = ui_label(b, F_SMALL, C_MUTED, meta);
         lv_obj_set_style_max_width(m, 360, 0);
-        lv_label_set_long_mode(m, LV_LABEL_LONG_MODE_DOTS);
+        ui_dots(m);
     }
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
     return b;

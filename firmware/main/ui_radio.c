@@ -562,7 +562,7 @@ static void build(lv_obj_t *root)
     s_head = ui_label(root, F_TITLE, C_TEXT, "");
     lv_obj_set_pos(s_head, x, 4);
     lv_obj_set_width(s_head, w - 160);
-    lv_label_set_long_mode(s_head, LV_LABEL_LONG_MODE_DOTS);
+    ui_dots(s_head);
     s_edit = ui_chip(root, LV_SYMBOL_EDIT " Edit", edit_cb, NULL);
     lv_obj_align(s_edit, LV_ALIGN_TOP_RIGHT, -PAD, 0);
 
