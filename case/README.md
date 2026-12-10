@@ -1,120 +1,128 @@
-# Gehäuse für das P4-Panel: Wand, Tisch, Hand (3 mm Holz)
+# Case for the P4 panel: wall, table, hand (3 mm wood)
 
-Rahmen 256 × 164 mm, 45 mm von der Wand bis zur Vorderkante. Teileübersicht: `p4-sheets.png`, Aufbau: `p4-exploded.png`.
+Frame 256 × 164 mm, 45 mm from the wall to the front edge. Parts overview: `p4-sheets.png`, assembly: `p4-exploded.png`.
 
-**Drei Arten, es zu benutzen, ohne Werkzeug:**
-- Wand: in die Wandplatte hängen (ansetzen, 8 mm nach unten schieben)
-- Tisch: 8 mm anheben, abnehmen, die zwei Füße an den Rippen nach hinten klappen bis zum Anschlag. Es steht auf der unteren
-  Rahmenkante und den Füßen, 18° geneigt (`p4-table.png`)
-- Hand: Füße eingeklappt lassen (`p4-back.png`)
+**Three ways to use it, without tools:**
+- Wall: hang it into the wall plate (put it on, slide it 8 mm down)
+- Table: lift it 8 mm, take it off, fold the two feet on the ribs back to their stop. It stands on the lower edge of the
+  frame and the feet, tilted by 18° (`p4-table.png`)
+- Hand: leave the feet folded in (`p4-back.png`)
 
-Alle Platten sind von vorn gesehen gezeichnet: Was beim Schneiden oben liegt, zeigt später in den Raum.
-Alle Maße stehen oben in `p4_case.py`; nach Änderungen `python p4_case.py` starten.
+All plates are drawn as seen from the front: what lies on top when cutting faces the room later.
+All measures are at the top of `p4_case.py`; after a change run `python p4_case.py`.
 
-Die Displaymaße stammen aus der Waveshare-Zeichnung (239 × 147 mm, R2, 10,8 mm mit den Gewindebolzen).
+The display measures come from the Waveshare drawing (239 × 147 mm, R2, 10.8 mm with the threaded standoffs).
 
-**Einbaulage:** Das Display gehört so in den Rahmen, dass seine Anschlüsse von vorn gesehen **links** liegen (von hinten
-rechts), der DSI-Anschluss oben, der 5-V-Stecker unten. Dann liegt DSI fast auf Höhe der LCD-Buchse am P4. Nur so
-passen die vier Schraubenlöcher. Steht das Bild auf dem Kopf: im Panel unter MORE → Screen "Turn 180°".
+**Orientation:** the display goes into the frame with its connectors on the **left** as seen from the front (on the
+right from behind), the DSI connector at the top, the 5 V plug at the bottom. Then DSI sits almost level with the LCD
+socket on the P4. Only this way do the four screw holes fit. If the picture is upside down: on the panel under
+MORE → Screen "Turn 180°".
 
-## Maße
-Gemessen: Holz 3 mm, P4 mit PoE-Modul zusammen unter 20 mm, Flachkabel 100 mm (gebraucht werden gut 80 mm),
-Lautsprecher 30 × 20 mm. Angenommen: 5 mm Abstandshalter unter dem P4 (`FOOT`).
+## Measures
+Measured: wood 3 mm, P4 with the PoE module together under 20 mm, ribbon cable 100 mm (a good 80 mm are needed),
+speaker 30 × 20 mm. Assumed: 5 mm standoffs under the P4 (`FOOT`).
 
-## Erst auf Papier prüfen
-`p4-paper.pdf` in 100 % ("Tatsächliche Größe") auf A4 drucken und den 100-mm-Strich nachmessen. Dann:
-- Display auf die Seite mit dem Rahmen legen: Das Glas muss in den inneren Ausschnitt passen, rundum 0,15 mm Luft.
-  Nur der vorderste Rahmen ist so eng, die drei dahinter haben 0,5 mm Luft. Klemmt das Glas, innen leicht nachschleifen.
-- Den vordersten Rahmen gibt es in drei Weiten, außen immer gleich (255,6 × 163,6 mm). Das Glas meines Displays war
-  kleiner als in der Waveshare-Zeichnung, gepasst hat erst der engste. Das Glas also nachmessen und den passenden wählen:
+## Check on paper first
+Print `p4-paper.pdf` at 100 % ("Actual size") on A4 and measure the 100 mm line. Then:
+- Put the display on the page with the frame: the glass must fit into the inner cut-out with 0.15 mm of air all round.
+  Only the front frame is this tight, the three behind it have 0.5 mm of air. If the glass jams, sand the inside a little.
+- The front frame comes in three widths, always the same outside (255.6 × 163.6 mm). The glass of my display was
+  smaller than in the Waveshare drawing; only the tightest one fitted. So measure the glass and pick the matching one:
 
-  | Datei | Ausschnitt | gegenüber Rahmen 1 |
+  | File | Cut-out | compared with frame 1 |
   |---|---|---|
-  | `p4-1.svg` (Rahmen 1) | 239,3 × 147,3 mm | – |
-  | `front-0.25.svg` | 238,8 × 146,8 mm | rundum 0,25 mm enger |
-  | `front-0.50.svg` | 238,3 × 146,3 mm | rundum 0,5 mm enger (passte bei mir) |
-- Rückplatte (von vorn gezeichnet) ausschneiden und hinten ans Display halten: vier Gewinde, DSI und 5 V müssen frei liegen.
-- P4 (WIFI6-DB, 52 × 50 mm, Löcher 47,1 × 45,1 mm) auf den Umriss "P4 board" und auf den Boxboden legen: vier Löcher, LAN, USB-A, USB-C. Boxwände an die Buchsen halten: USB-C, microSD, LAN, USB-A.
+  | `p4-1.svg` (frame 1) | 239.3 × 147.3 mm | – |
+  | `front-0.25.svg` | 238.8 × 146.8 mm | 0.25 mm tighter all round |
+  | `front-0.50.svg` | 238.3 × 146.3 mm | 0.5 mm tighter all round (fitted mine) |
+- Cut out the back plate (drawn from the front) and hold it to the back of the display: the four threads, DSI and 5 V
+  must be free.
+- Put the P4 (WIFI6-DB, 52 × 50 mm, holes 47.1 × 45.1 mm) on the outline "P4 board" and on the box floor: four holes,
+  LAN, USB-A, USB-C. Hold the box walls to the sockets: USB-C, microSD, LAN, USB-A.
 
-Die Holzstärke mit dem Messschieber an mehreren Stellen messen. Liegt sie unter 2,9 oder über 3,1 mm, `T` ändern
-und neu erzeugen, sonst sitzen die Zinken zu locker oder gehen nicht zusammen.
+Measure the wood with calipers in several places. Below 2.9 or above 3.1 mm, change `T` and generate again, or the
+fingers sit too loose or do not go together.
 
-## Schrauben
-- Box am Rahmen: 4 × M3 × 10 mit Muttern (nicht länger als 12, dahinter liegt das Display)
-- Füße: 2 × M3 × 16 Zylinderkopf (Kopf höchstens 5,6 mm), je 2 dünne Scheiben und eine selbstsichernde Mutter
-- Akkudeckel: 4 × M3 × 12 mit Muttern. **Nicht länger**, sonst drücken sie in Richtung Display
-- P4 in der Box: 4 Abstandshalter 5 mm, Schrauben passend zur Platine
-- Display: 4 × M2,5 × 8, dazwischen je etwa 1,2 mm Unterlegscheiben (12 mm Tasche, 10,8 mm Display). Vorher die
-  Gewindetiefe prüfen: Die Schraube darf nicht weiter als etwa 4 mm in den Bolzen
-- Wand: 4 Schrauben 4 mm mit Dübeln
+## Screws
+- Box on the frame: 4 × M3 × 10 with nuts (not longer than 12, the display lies behind)
+- Feet: 2 × M3 × 16 cheese head (head at most 5.6 mm), 2 thin washers each and a lock nut
+- Battery cover: 4 × M3 × 12 with nuts. **Not longer**, or they press towards the display
+- P4 in the box: 4 standoffs 5 mm, screws to suit the board
+- Display: 4 × M2.5 × 8, with about 1.2 mm of washers under each (12 mm pocket, 10.8 mm display). Check the thread depth
+  first: the screw must not go further than about 4 mm into the standoff
+- Wall: 4 screws 4 mm with wall plugs
 
 ## LightBurn
-Wie beim Phosphor-Gehäuse: SVG importieren, "Innere Formen zuerst schneiden", Kerf Offset mit `fit-test.svg` einstellen.
+As for the Phosphor case: import the SVG, "Cut inner shapes first", set the kerf offset with `fit-test.svg`.
 
-## Zusammenbau
-1. Rahmen 2, 3, 4 und Rückplatte mit 3-mm-Dübeln in den Ecklöchern ausrichten und verleimen, vorn Rahmen 1 (ohne Löcher).
-2. `dock` hinten mittig auf die Rückplatte leimen (Löcher über die Sechsecke). Dann von vorn 4 M3-Muttern in die
-   Sechsecke drücken und mit einem Tropfen Kleber sichern.
-3. Je zwei Rippen aufeinander leimen: innen (zur Box) die mit dem großen Loch, außen die mit dem kleinen. In die Schlitze der
-   Rückplatte leimen, Haken zeigen nach unten.
-   Füße: je zwei aufeinander leimen. Schraube von innen durch die Rippe stecken, der Kopf versinkt im großen Loch. Außen
-   Scheibe, Fuß, Scheibe, Mutter. Die abgeschrägte Ecke liegt oben und zeigt zum Display, sie ist der Anschlag. Die Mutter so
-   fest ziehen, dass der Fuß eingeklappt von selbst hält. Das kommt vor dem Akku, später ist der Kopf rechts verdeckt.
-   Auf die Fußspitzen etwas Gummi oder Schrumpfschlauch.
-   Akkufach (nur wenn gewünscht): vier Pfosten aus je A, B, C, D leimen (A an der Rückplatte, B mit Sechseck und Mutter).
-   Mit dem Deckel als Schablone auf die Rückplatte leimen: rechts zwischen Box und Rippe, von vorn gesehen.
-4. Box erst trocken um den P4 stecken und prüfen, dass jeder Anschluss vor seinem Loch sitzt. Dann verleimen: vier Wände, Boden, dann `collar` über die langen Zapfen schieben. Die Zapfen stehen danach 3 mm
-   über und rasten im `dock` ein.
-5. P4 in die Box schrauben: Platinenunterseite zum Boden, USB-C oben, LAN unten.
-6. Display von vorn einlegen, von hinten anschrauben, mit Scheiben bündig einstellen. Den kleinen Lautsprecher oben
-   neben dem USB-C-Stecker aufkleben (`p4-back.png`). Die unteren Displayschrauben erreicht man mit ausgeklappten Füßen.
-7. Das Flachkabel zuerst in den P4 stecken, das andere Ende durch den Kanal ins Fenster fädeln. Box aufstecken und mit
-   4 Schrauben sichern. Erst dann das Kabel durch das Fenster in den DSI-Anschluss stecken, ebenso den 5-V-Stecker.
-   Zum Abnehmen umgekehrt: erst am Display lösen, dann die Box abschrauben.
-8. Wandplatte aus A, B und C verleimen (A mit den kurzen Schlitzen zeigt in den Raum, Lage wie in `p4-sheets.png`)
-   und waagerecht anschrauben. Rahmen ansetzen und 8 mm nach unten schieben. Die Haken stehen 8 mm über: 3 mm gehen
-   durch A, der Rest greift dahinter in die Tasche aus B und C, 1 mm bleibt Luft zur Wand (`p4-hook.png`).
+## Assembly
+1. Align frames 2, 3, 4 and the back plate with 3 mm dowels in the corner holes and glue them, frame 1 (without holes)
+   at the front.
+2. Glue the `dock` to the back plate, centred at the back (holes over the hexagons). Then press 4 M3 nuts into the
+   hexagons from the front and secure them with a drop of glue.
+3. Glue the ribs together in pairs: inside (towards the box) the one with the large hole, outside the one with the small
+   hole. Glue them into the slots of the back plate, hooks pointing down.
+   Feet: glue them together in pairs. Put the screw through the rib from the inside, the head sinks into the large hole.
+   Outside: washer, foot, washer, nut. The bevelled corner is at the top and points to the display; it is the stop.
+   Tighten the nut so that the folded foot holds by itself. This comes before the battery; later the head on the right
+   is covered. Put some rubber or heat-shrink tube on the tips of the feet.
+   Battery compartment (only if wanted): glue four posts from A, B, C, D each (A on the back plate, B with the hexagon
+   and nut). With the cover as a template, glue them to the back plate: on the right between box and rib, seen from the
+   front.
+4. First fit the box dry around the P4 and check that every connector sits in front of its hole. Then glue it: four
+   walls, the floor, then slide the `collar` over the long tenons. The tenons then stand out 3 mm and lock into the
+   `dock`.
+5. Screw the P4 into the box: underside of the board to the floor, USB-C at the top, LAN at the bottom.
+6. Put the display in from the front, screw it on from behind, set it flush with washers. Stick the small speaker at the
+   top next to the USB-C plug (`p4-back.png`). The lower display screws are reachable with the feet folded out.
+7. Plug the ribbon cable into the P4 first, thread the other end through the channel into the window. Put the box on
+   and secure it with 4 screws. Only then plug the cable through the window into the DSI connector, and the 5 V plug.
+   To take it off, the other way round: first unplug at the display, then unscrew the box.
+8. Glue the wall plate from A, B and C (A with the short slots faces the room, placed as in `p4-sheets.png`) and screw
+   it on level. Put the frame on and slide it 8 mm down. The hooks stand out 8 mm: 3 mm go through A, the rest grips
+   behind it into the pocket of B and C, 1 mm of air is left to the wall (`p4-hook.png`).
 
-## Auf dem Tisch
-Ein LAN-Stecker hat unter dem Rahmen zu wenig Platz für das Kabel, also Akku oder USB-C (oben an der Box).
+## On the table
+A LAN plug has too little room for the cable under the frame, so use the battery or USB-C (at the top of the box).
 
-## Akku (optional)
-Das Fach ist 57 mm breit, 84 mm lang und 12 mm hoch. Es passt für die üblichen 5000-mAh-Zellen **mit Schutzschaltung**:
-955465, 955565, 105575 und 105080 (die Zahlen sind Dicke × Breite × Länge: 9,5 × 54 × 65 mm usw.).
+## Battery (optional)
+The compartment is 57 mm wide, 84 mm long and 12 mm high. It fits the usual 5000 mAh cells **with a protection
+circuit**: 955465, 955565, 105575 and 105080 (the numbers are thickness × width × length: 9.5 × 54 × 65 mm and so on).
 
-Der Deckel ist nach oben 20 mm länger als das Fach. Dort klebt das HW-775, und die USB-C-Buchsenplatine (14 × 20 mm)
-wird mit zwei M2,5 festgeschraubt, Buchse zur P4-Box hin. Einzeln zum Nachschneiden: `cover.svg`.
+The cover is 20 mm longer than the compartment at the top. The HW-775 is stuck there, and the USB-C socket board
+(14 × 20 mm) is screwed on with two M2.5, socket towards the P4 box. On its own to cut again: `cover.svg`.
 
-Lader mit 5-V-Wandler, aufgeklebt über dem Fach neben dem USB-C-Stecker (Platz 56 × 40 mm, 20 mm hoch):
-- **HW-775 zum Anlöten** (IP5306, 25 × 16 mm, 5 V bis 2,4 A, lädt mit bis zu 2,1 A). Lötpunkte laut github.com/ccadic/HW775,
-  Bauteile oben, Lötpunkte rechts, von oben nach unten: OUT 5 V, GND, BAT+, GND, GND, VIN. Mit dem Aufdruck der eigenen Platine
-  vergleichen! VIN und GND an eine USB-C-Buchsenplatine mit zwei 5,1-kΩ-Widerständen (CC1, CC2), BAT+ und GND an den Akku, OUT
-  und GND an einen USB-C-Stecker mit Kabel für den P4. Adern mindestens 0,5 mm² (AWG 20), alles kurz.
-  Erst auf dem Tisch testen: USB-C abziehen und anstecken, läuft das Panel weiter? Nach einer halben Stunde: wie warm ist sie?
-- DFRobot DFR0446: 35 × 30 mm, 5 V bis 2,3 A. Akku an JST-PH, USB-A-Ausgang über ein kurzes Kabel zum USB-C des P4.
-  Geladen wird über Micro-USB. Mit einem Adapter Micro-USB-Stecker auf USB-C-Buchse ist auch das USB-C; er braucht
-  5,1-kΩ-Widerstände, sonst laden reine USB-C-Netzteile nicht
-- AmpRipper 4000: 55 × 39,6 × 8,6 mm, 5,2 V bis 4 A, USB-C. Lädt mit 3 A, das ist für viele 5000-mAh-Zellen zu viel:
-  vorher im Datenblatt der Zelle nachsehen und den Widerstand passend tauschen
+Charger with a 5 V converter, stuck on above the compartment next to the USB-C plug (room 56 × 40 mm, 20 mm high):
+- **HW-775 to solder** (IP5306, 25 × 16 mm, 5 V up to 2.4 A, charges with up to 2.1 A). Pads according to
+  github.com/ccadic/HW775, parts on top, pads on the right, from top to bottom: OUT 5 V, GND, BAT+, GND, GND, VIN.
+  Compare with the print on your own board! VIN and GND to a USB-C socket board with two 5.1 kΩ resistors (CC1, CC2),
+  BAT+ and GND to the battery, OUT and GND to a USB-C plug with a cable for the P4. Wires at least 0.5 mm² (AWG 20),
+  everything short.
+  Test on the table first: unplug USB-C and plug it in again, does the panel keep running? After half an hour: how warm
+  is the board?
+- DFRobot DFR0446: 35 × 30 mm, 5 V up to 2.3 A. Battery to JST-PH, USB-A output over a short cable to the P4's USB-C.
+  It charges over Micro-USB. With an adapter from a Micro-USB plug to a USB-C socket that is USB-C too; it needs
+  5.1 kΩ resistors, or pure USB-C power supplies do not charge
+- AmpRipper 4000: 55 × 39.6 × 8.6 mm, 5.2 V up to 4 A, USB-C. It charges with 3 A, which is too much for many 5000 mAh
+  cells: check the cell's datasheet first and swap the resistor to suit
 
-Im Betrieb wird nichts umgesteckt: Modul, Akku und P4 bleiben fest verbunden, von außen gibt es nur die eine
-USB-C-Buchse. Steckt dort ein Netzteil (5 V, 3 A), versorgt das Modul das Panel und lädt gleichzeitig den Akku. Ohne Netzteil
-kommt der Strom aus dem Akku. Ob das Panel beim Abziehen ohne Neustart weiterläuft, ist nicht geprüft.
-Ohne Akku das Fach einfach leer lassen und USB-C direkt an den P4 stecken.
+Nothing is replugged in use: module, battery and P4 stay connected, from outside there is only the one USB-C socket. With
+a power supply there (5 V, 3 A) the module powers the panel and charges the battery at the same time. Without one the
+power comes from the battery. Whether the panel keeps running without a restart when it is unplugged is not tested.
+Without a battery leave the compartment empty and plug USB-C straight into the P4.
 
-Aus- und Einschalten: Kabel mit Schalter zum P4 oder ein Schalter (mindestens 4 A) in der Plusleitung des Akkus. Nur der
-zweite trennt den Akku ganz; zum Laden muss er an sein.
-- **Vor dem ersten Anschließen Plus und Minus am Akkustecker nachmessen**, die Belegung ist nicht genormt.
-- Vor dem P4 die Ausgangsspannung messen: 5,0 bis 5,25 V. Den Ladestrom des Moduls mit dem Datenblatt der Zelle vergleichen
-  (der DFR0446 lädt mit bis zu 2,5 A, einige 5000-mAh-Zellen erlauben nur 1 bis 2,5 A).
-- USB-C und PoE dürfen gleichzeitig stecken. Laut Schaltplan sitzt zwischen USB-C und VCC_5V ein Transistor als Schutz
-  gegen Rückstrom (Q2 AO3401 mit U13 MMDT3906DW), das PoE-Modul geht direkt auf VCC_5V. An der Wand den Schalter trotzdem
-  aus, sonst kann sich der Akku leeren.
-- Den 5-V-Eingang des Moduls nie aus dem P4 speisen, sonst lädt sich der Akku im Kreis.
-- Zum Flashen über USB-C das Akkukabel abziehen.
-- Die Zelle mit dünnem Schaumstoff locker einlegen, nicht klemmen, nie durchbohren. Wird sie dick: nicht mehr benutzen.
-- Der Batterieanschluss auf dem P4 ist nur für die Uhr.
+Switching off and on: a cable with a switch to the P4, or a switch (at least 4 A) in the battery's plus line. Only the
+second one disconnects the battery completely; it has to be on for charging.
+- **Before connecting for the first time, measure plus and minus on the battery plug**: the pinout is not standardised.
+- Before the P4, measure the output voltage: 5.0 to 5.25 V. Compare the module's charge current with the cell's datasheet
+  (the DFR0446 charges with up to 2.5 A, some 5000 mAh cells allow only 1 to 2.5 A).
+- USB-C and PoE may be plugged in at the same time. According to the schematic a transistor sits between USB-C and VCC_5V
+  as protection against reverse current (Q2 AO3401 with U13 MMDT3906DW); the PoE module goes straight to VCC_5V. On the
+  wall, switch off anyway, or the battery may drain.
+- Never feed the module's 5 V input from the P4, or the battery charges in a circle.
+- For flashing over USB-C, unplug the battery cable.
+- Lay the cell in loosely with thin foam, do not clamp it, never drill through it. If it swells: stop using it.
+- The battery connector on the P4 is only for the clock.
 
-## Antenne
-Die Klebeantenne außen auf die Seitenwand der Box kleben, nie auf oder direkt an das Blech des
-Displays. Das Kabel geht durch den breiteren Lüftungsschlitz in der Seitenwand.
+## Antenna
+Stick the adhesive antenna on the outside of the box's side wall, never on or right next to the display's metal. The
+cable goes through the wider vent slot in the side wall.
