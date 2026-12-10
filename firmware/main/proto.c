@@ -1,6 +1,6 @@
 // PixTone on UDP: sound and panel data on 7779, the JPEG wall picture on 7780 (port of Board.cs).
 // Panel buttons go back as VKEY to where the last VPLY came from (three times, one sequence); with the wall
-// visualizer on, the spectrum goes there as VSPC.
+// visualizer on, the spectrum goes there as VSPC; VALV goes there once a second.
 #include <string.h>
 #include "proto.h"
 #include "host.h"
@@ -109,6 +109,19 @@ static void spectrum_task(void *arg)
     }
 }
 
+// VALV once a second to verpixeld's control socket (where VPLY comes from), which verpixeld reads: the board is
+// there even while /status is slow over Wi-Fi. verpixeld shows a board online on either. Uptime in seconds after it.
+static void alive_task(void *arg)
+{
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        if (!s_have_ctl) continue;
+        uint32_t up = (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ);
+        uint8_t b[8] = { 'V', 'A', 'L', 'V', up & 0xFF, (up >> 8) & 0xFF, (up >> 16) & 0xFF, up >> 24 };
+        sendto(s_sock, b, sizeof(b), 0, (struct sockaddr *)&s_ctl, sizeof(s_ctl));
+    }
+}
+
 esp_err_t proto_init(void)
 {
     s_sock = bind_udp(PROTO_PORT);
@@ -123,6 +136,7 @@ esp_err_t proto_init(void)
     xTaskCreatePinnedToCore(pic_rx, "pic_rx", 3072, NULL, 8, NULL, 0);
     xTaskCreatePinnedToCore(key_task, "keys", 3072, NULL, 9, NULL, 0);
     xTaskCreatePinnedToCore(spectrum_task, "vspc", 3072, NULL, 7, NULL, 0);
+    xTaskCreatePinnedToCore(alive_task, "valv", 2560, NULL, 5, NULL, 0);
     ESP_LOGI(TAG, "listening on UDP %d (sound, panel) and %d (picture)", PROTO_PORT, PROTO_PIC_PORT);
     return ESP_OK;
 }
