@@ -1,5 +1,7 @@
 # Case for the P4 panel: wall, table, hand (3 mm wood)
 
+![The panel in its wooden case on the table](img/front.jpg)
+
 Frame 256 × 164 mm, 45 mm from the wall to the front edge. Parts overview: `p4-sheets.png`, assembly: `p4-exploded.png`.
 
 **Three ways to use it, without tools:**
@@ -7,6 +9,21 @@ Frame 256 × 164 mm, 45 mm from the wall to the front edge. Parts overview: `p4-
 - Table: lift it 8 mm, take it off, fold the two feet on the ribs back to their stop. It stands on the lower edge of the
   frame and the feet, tilted by 18° (`p4-table.png`)
 - Hand: leave the feet folded in (`p4-back.png`)
+
+| | |
+|---|---|
+| ![The panel on the wall, playing music](../docs/img/wall.jpg) | ![The panel on the wall, seen from the side](img/wall-side.jpg) |
+| *On the wall: no screws or cables in sight* | *From the side: 45 mm from the wall to the front edge (room names blurred)* |
+| ![Back with the feet folded out, the P4 box, speaker and battery compartment](img/back-table.jpg) | ![The P4 box on the back plate with its USB-C cable and the ribbon cable channel](img/box.jpg) |
+| *On the table: feet folded out, P4 box, speaker* | *The P4 box, USB-C at the top, DSI cable to the right* |
+| ![The box before the P4 goes in: finger joints and vent slots](img/box-parts.jpg) | ![The wall plate screwed on over the cable outlet](img/wall-plate.jpg) |
+| *The box before the P4 goes in* | *The wall plate: the frame hooks in and slides 8 mm down* |
+
+The yellow DSI ribbon in the photos is twisted by half a turn. The cable that came with the kit only reaches the
+display's DSI connector that way in this layout. It works, but it looks odd; a better-suited cable is on order, and
+this note will say which one once it fits.
+
+What the panel shows: [screenshots](../README.md#screens).
 
 All plates are drawn as seen from the front: what lies on top when cutting faces the room later.
 All measures are at the top of `p4_case.py`; after a change run `python p4_case.py`.
@@ -91,14 +108,18 @@ circuit**: 955465, 955565, 105575 and 105080 (the numbers are thickness × width
 The cover is 20 mm longer than the compartment at the top. The HW-775 is stuck there, and the USB-C socket board
 (14 × 20 mm) is screwed on with two M2.5, socket towards the P4 box. On its own to cut again: `cover.svg`.
 
+<img src="img/battery.jpg" alt="Battery cover with the HW-775, the USB-C socket board and a 5000 mAh cell" width="320">
+
 Charger with a 5 V converter, stuck on above the compartment next to the USB-C plug (room 56 × 40 mm, 20 mm high):
-- **HW-775 to solder** (IP5306, 25 × 16 mm, 5 V up to 2.4 A, charges with up to 2.1 A). Pads according to
+- **HW-775 to solder** (tested in this case: battery and HW-775 work fine; IP5306, 25 × 16 mm, 5 V up to 2.4 A, charges with up to 2.1 A). Pads according to
   github.com/ccadic/HW775, parts on top, pads on the right, from top to bottom: OUT 5 V, GND, BAT+, GND, GND, VIN.
   Compare with the print on your own board! VIN and GND to a USB-C socket board with two 5.1 kΩ resistors (CC1, CC2),
   BAT+ and GND to the battery, OUT and GND to a USB-C plug with a cable for the P4. Wires at least 0.5 mm² (AWG 20),
   everything short.
-  Test on the table first: unplug USB-C and plug it in again, does the panel keep running? After half an hour: how warm
-  is the board?
+  Tip (not built here): also run D+ and D- from the socket board straight to the plug's cable. Then the P4 can be
+  flashed from a computer through the case's USB-C while it charges, without opening the case.
+  Tested: the panel restarts once when USB-C is unplugged, not when it is plugged in. After half an hour of charging,
+  check how warm the board gets.
 - DFRobot DFR0446: 35 × 30 mm, 5 V up to 2.3 A. Battery to JST-PH, USB-A output over a short cable to the P4's USB-C.
   It charges over Micro-USB. With an adapter from a Micro-USB plug to a USB-C socket that is USB-C too; it needs
   5.1 kΩ resistors, or pure USB-C power supplies do not charge
@@ -107,12 +128,14 @@ Charger with a 5 V converter, stuck on above the compartment next to the USB-C p
 
 Nothing is replugged in use: module, battery and P4 stay connected, from outside there is only the one USB-C socket. With
 a power supply there (5 V, 3 A) the module powers the panel and charges the battery at the same time. Without one the
-power comes from the battery. Whether the panel keeps running without a restart when it is unplugged is not tested.
+power comes from the battery. With the HW-775 the panel restarts once when the power supply is unplugged; plugging it in
+does not interrupt it.
 Without a battery leave the compartment empty and plug USB-C straight into the P4.
 
 Switching off and on: a cable with a switch to the P4, or a switch (at least 4 A) in the battery's plus line. Only the
 second one disconnects the battery completely; it has to be on for charging.
-- **Before connecting for the first time, measure plus and minus on the battery plug**: the pinout is not standardised.
+- **With a plug on the battery (DFR0446 and similar): before connecting for the first time, measure plus and minus on it**:
+  the pinout is not standardised. With the HW-775 the wires are soldered straight to BAT+ and GND.
 - Before the P4, measure the output voltage: 5.0 to 5.25 V. Compare the module's charge current with the cell's datasheet
   (the DFR0446 charges with up to 2.5 A, some 5000 mAh cells allow only 1 to 2.5 A).
 - USB-C and PoE may be plugged in at the same time. According to the schematic a transistor sits between USB-C and VCC_5V

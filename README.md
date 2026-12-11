@@ -3,7 +3,7 @@
 **A 10.1" touch panel that directs the house: the LED wall, music, cameras, lights and the front door.**
 It is the control room for [verpixeld](https://github.com/Jan1503/verpixeld), on an ESP32-P4.
 
-![The radio page](docs/img/radio.png)
+![Regie on the wall in its wooden case, playing music](docs/img/wall.jpg)
 
 ## What it does
 
@@ -21,6 +21,17 @@ It is the control room for [verpixeld](https://github.com/Jan1503/verpixeld), on
 - The screensaver shows the wall picture, the cover with a spectrum, or a clock.
 
 Home, the door and the alarms need a verpixeld with `/api/panel/home`.
+
+## Screens
+
+| | |
+|---|---|
+| ![Radio: the top stations worldwide](docs/img/radio.png) | ![Home: all smoke detectors with their battery](docs/img/home.png) |
+| **Radio**: stations by votes, country and genre, played by verpixeld or by the panel alone | **Home**: rooms from Home Assistant, here all smoke detectors (example names) |
+| ![Music: songs heard on the radio and the queue](docs/img/music.png) | ![Studio: paint on the LED wall](docs/img/studio.png) |
+| **Music**: search, songs heard on the radio, the queue | **Studio**: paint on the wall with a finger, send a message or an AI picture |
+| ![More: alarm clock and sleep timer](docs/img/alarm.png) | ![A smoke alarm takes over the screen](docs/img/smoke.png) |
+| **More**: alarm clock with a station and fade-in, sleep timer | **Smoke alarm**: takes over the screen, the room in large letters |
 
 ## Hardware
 

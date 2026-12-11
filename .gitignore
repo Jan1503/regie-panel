@@ -11,3 +11,5 @@ factory-backup/
 # upstream documentation of the patched component
 firmware/components/espressif__esp_hosted/docs/
 flash.log
+# the original photos (they carry GPS data); the edited ones are in case/img
+case/photos/
