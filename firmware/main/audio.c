@@ -5,7 +5,8 @@
 // cushion of network jitter; every underrun adds 30 ms up to 300, a quiet minute takes 10 off. Host and I2S
 // clocks drift, so FIFO + DMA is held near the target by dropping or repeating one frame per packet when it is
 // more than 15 ms off; far too late (a burst after a stall) the packet is skipped. The ES8311 drives one
-// speaker: L and R are mixed. Test tones play while no stream is live.
+// speaker: L and R are mixed. Test tones play while no stream is live; alarm tones (audio_alarm) go before
+// everything and at full volume.
 #include <math.h>
 #include <string.h>
 #include "audio.h"
@@ -38,7 +39,9 @@
 static const char *TAG = "audio";
 static esp_codec_dev_handle_t s_spk;
 static i2s_chan_handle_t s_tx;
-static QueueHandle_t s_q;
+static QueueHandle_t s_q, s_alarm_q;
+static SemaphoreHandle_t s_vol_mx;
+static bool s_boost;                         // an alarm tone plays: the codec is at 100 %, s_vol waits
 static int s_vol = 70;
 static bool s_muted;
 
@@ -162,7 +165,7 @@ static void tone(float hz, int ms, float level)
             float env = 1.0f;
             if (k < fade) env = (float)k / fade;
             else if (k > total - fade) env = (float)(total - k) / fade;
-            int16_t s = (int16_t)(sinf(phase) * level * env * 32767.0f);
+            int16_t s = hz <= 1 ? 0 : (int16_t)(sinf(phase) * level * env * 32767.0f);
             phase += step;
             if (phase > 2.0f * (float)M_PI) phase -= 2.0f * (float)M_PI;
             buf[2 * i] = buf[2 * i + 1] = s;
@@ -207,6 +210,23 @@ void audio_local_flush(void)
 
 int audio_local_ms(void) { return local_count() * 1000 / AUDIO_RATE; }
 
+// The codec's volume: the panel's own, or 100 % while an alarm tone plays.
+static void apply_volume(void)
+{
+    if (!s_spk) return;
+    // esp_codec_dev maps 0..100 onto the ES8311's dB scale, which already feels even across the slider.
+    esp_codec_dev_set_out_vol(s_spk, s_boost ? 100 : s_vol);
+    esp_codec_dev_set_out_mute(s_spk, !s_boost && (s_muted || s_vol == 0));
+}
+
+static void boost(bool on)
+{
+    xSemaphoreTake(s_vol_mx, portMAX_DELAY);
+    s_boost = on;
+    apply_volume();
+    xSemaphoreGive(s_vol_mx);
+}
+
 static void player_task(void *arg)
 {
     static int16_t work[(FRAMES + 1) * 2];
@@ -214,6 +234,18 @@ static void player_task(void *arg)
     bool playing = false;
     int64_t playing_since = 0, last_write = 0, last_decay = 0;
     for (;;) {
+        note_t alarm;
+        if (xQueueReceive(s_alarm_q, &alarm, 0)) {
+            // Let the music in the DMA run out first: it must not be heard at 100 %.
+            vTaskDelay(pdMS_TO_TICKS(DMA_MS + 10));
+            boost(true);
+            do tone(alarm.hz, alarm.ms, 0.8f);
+            while (xQueueReceive(s_alarm_q, &alarm, 0));
+            vTaskDelay(pdMS_TO_TICKS(DMA_MS + 10));
+            boost(false);
+            playing = false;   // the stream starts again with a fresh cushion
+            last_write = esp_timer_get_time();
+        }
         int64_t now = esp_timer_get_time();
         int frames = 0;
         xSemaphoreTake(s_mx, portMAX_DELAY);
@@ -373,6 +405,8 @@ esp_err_t audio_init(void)
 
     esp_codec_dev_sample_info_t fs = { .bits_per_sample = 16, .channel = 2, .sample_rate = AUDIO_RATE };
     ESP_RETURN_ON_FALSE(esp_codec_dev_open(s_spk, &fs) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG, "codec open");
+    s_vol_mx = xSemaphoreCreateMutex();
+    ESP_RETURN_ON_FALSE(s_vol_mx, ESP_ERR_NO_MEM, TAG, "volume lock");
     audio_set_volume(s_vol, s_muted);
 
     s_slots = heap_caps_calloc(SLOTS, sizeof(slot_t), MALLOC_CAP_SPIRAM);
@@ -380,6 +414,8 @@ esp_err_t audio_init(void)
     s_mx = xSemaphoreCreateMutex();
     s_wake = xSemaphoreCreateBinary();
     s_q = xQueueCreate(16, sizeof(note_t));
+    s_alarm_q = xQueueCreate(12, sizeof(note_t));
+    ESP_RETURN_ON_FALSE(s_q && s_alarm_q, ESP_ERR_NO_MEM, TAG, "tone queues");
     s_local = heap_caps_calloc(LOCAL_FRAMES, 4, MALLOC_CAP_SPIRAM);
     s_local_space = xSemaphoreCreateBinary();
     spectrum_init();
@@ -394,14 +430,28 @@ void audio_play(float hz, int ms)
     if (s_q) xQueueSend(s_q, &n, 0);
 }
 
+void audio_alarm(float hz, int ms)
+{
+    note_t n = { hz, ms };
+    if (!s_alarm_q) return;
+    xQueueSend(s_alarm_q, &n, 0);
+    xSemaphoreGive(s_wake);
+}
+
+void audio_alarm_stop(void)
+{
+    if (s_alarm_q) xQueueReset(s_alarm_q);
+}
+
 void audio_set_volume(int percent, bool muted)
 {
+    if (s_vol_mx) xSemaphoreTake(s_vol_mx, portMAX_DELAY);
     s_vol = percent < 0 ? 0 : percent > 100 ? 100 : percent;
     s_muted = muted;
-    if (!s_spk) return;
-    // esp_codec_dev maps 0..100 onto the ES8311's dB scale, which already feels even across the slider.
-    esp_codec_dev_set_out_vol(s_spk, s_vol);
-    esp_codec_dev_set_out_mute(s_spk, s_muted || s_vol == 0);
+    if (s_vol_mx) {
+        if (!s_boost) apply_volume();   // during an alarm tone: when it is over
+        xSemaphoreGive(s_vol_mx);
+    }
 }
 
 int audio_volume(void) { return s_vol; }

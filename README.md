@@ -17,6 +17,7 @@ It is the control room for [verpixeld](https://github.com/Jan1503/verpixeld), on
 | **More** | Wi-Fi, sound, display, sleep timer, alarm, weather, system |
 
 - The doorbell takes over the screen: both cameras, a gong, hold to open. A smoke alarm does too, with room and beeps.
+  Both sound at full volume, also when the panel is muted; music pauses for them and goes on at its own volume.
 - It is also a sound output: [PixTone](https://github.com/Jan1503/pixtone) audio over UDP, with a jitter buffer for Wi-Fi.
 - The screensaver shows the wall picture, the cover with a spectrum, or a clock.
 
@@ -57,8 +58,8 @@ Settings come from `sdkconfig.defaults`; delete `sdkconfig` after changing them.
 curl -H "Expect:" --data-binary @build/regie.bin http://<panel>:5000/update
 ```
 
-On the first start, join a Wi-Fi under More. verpixeld finds the panel by its `/status` on port 5000
-(`"kind":"verpixeld-audio"`, `"board":"p4"`) and tells it its own address.
+On the first start, join a Wi-Fi under More. Then add the panel in verpixeld under Settings → Panels: verpixeld finds
+it by its `/status` on port 5000 (`"kind":"verpixeld-audio"`, `"board":"p4"`) and tells it its own address.
 
 `firmware/tools/devcon.py` takes screenshots and taps over the USB port, for work on the UI without a finger.
 

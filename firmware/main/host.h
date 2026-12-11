@@ -15,7 +15,7 @@ enum { PF_CAN_SEEK = 1, PF_HAS_PREV = 2, PF_HAS_NEXT = 4 };                   //
 enum { HF_SHUFFLE = 1, HF_REPEAT = 2, HF_WALL_ON = 4, HF_RADIO = 8, HF_AUDIO_ONLY = 16, HF_VISUALIZER = 32,
        HF_ALARM = 64 };                                                       // VSET flags
 enum { ALERT_NONE = 0, ALERT_RING = 1, ALERT_SMOKE = 2 };
-enum { ALERT_F_CAMERA = 1, ALERT_F_OPEN = 2 };
+enum { ALERT_F_CAMERA = 1, ALERT_F_OPEN = 2, ALERT_F_QUIET = 0x80 };   // quiet: no sound, for tests; bits 2-3 cameras
 enum { LIST_FAVS = 1, LIST_RADIO = 2, LIST_LAYOUTS = 3 };
 
 enum {   // VKEY keys (PixToneProtocol.PanelKey)

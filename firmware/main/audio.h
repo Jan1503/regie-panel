@@ -20,6 +20,10 @@ esp_err_t audio_init(void);
 void audio_submit(const uint8_t *datagram, size_t len);   // one PTON datagram (header + PCM)
 // Queues a sine tone with short fades; plays only while no stream is live. Returns at once.
 void audio_play(float hz, int ms);
+// An alarm tone (doorbell, smoke; hz <= 1: a pause): at full volume whatever the slider and mute say. Music or
+// radio pause while it plays, and the panel's own volume is back right after. audio_volume() does not change.
+void audio_alarm(float hz, int ms);
+void audio_alarm_stop(void);   // drops the alarm tones still waiting
 void audio_set_volume(int percent, bool muted);
 int audio_volume(void);
 bool audio_muted(void);

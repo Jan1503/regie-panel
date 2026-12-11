@@ -2,6 +2,7 @@
 // Ring: the door camera live, a gong, "Hold to open" (only when verpixeld says the door can be opened) and
 // "Done", which ends the ring on every panel. Smoke: red, pulsing, beeping until "Silence" (this panel only);
 // it goes when the detectors are clear. Either goes when verpixeld has not sent VALR for 15 s.
+// Gong and beeps play at full volume, whatever the panel's own volume or mute (audio_alarm).
 // This panel is an extra: the detectors themselves are the alarm.
 #include <stdio.h>
 #include <string.h>
@@ -14,6 +15,8 @@
 
 #define STALE_US (15 * 1000000LL)
 #define MAX_CAMS 2
+#define HEAD_H   104     // title and buttons; the cameras get everything under it
+#define EDGE     48
 
 static lv_obj_t *s_root, *s_ring, *s_smoke;
 static lv_obj_t *s_cams_row, *s_cam[MAX_CAMS], *s_cam_img[MAX_CAMS];
@@ -28,17 +31,20 @@ static lv_anim_t s_pulse;
 
 bool ui_alert_active(void) { return s_kind != ALERT_NONE; }
 
+// A quiet test alert goes the whole way through the player too, with silence instead of the tone.
+static float tone_hz(float hz) { return g_host.alert_flags & ALERT_F_QUIET ? 0 : hz; }
+
 static void gong(void)
 {
-    audio_play(659.25f, 380);
-    audio_play(523.25f, 700);
+    audio_alarm(tone_hz(659.25f), 380);
+    audio_alarm(tone_hz(523.25f), 700);
 }
 
 static void beeps(void)
 {
     for (int i = 0; i < 3; i++) {
-        audio_play(2900, 420);
-        audio_play(1, 180);   // the gap (inaudible)
+        audio_alarm(tone_hz(2900), 420);
+        audio_alarm(0, 180);   // the gap
     }
 }
 
@@ -52,6 +58,7 @@ static void hide_all(void)
     lv_obj_set_hidden(s_smoke, true);
     for (int i = 0; i < s_ncams; i++) img_set(s_cam_img[i], NULL, 0, 0, 0);
     s_kind = ALERT_NONE;
+    audio_alarm_stop();
     ui_backlight_apply();
     lv_display_trigger_activity(NULL);
 }
@@ -86,18 +93,20 @@ static void done_cb(lv_event_t *e)
 static void silence_cb(lv_event_t *e)
 {
     s_silenced = true;
+    audio_alarm_stop();
     lv_obj_set_hidden(s_silence, true);
 }
 
-// One or two door cameras side by side, as large as the screen allows (16:9).
+// One or two door cameras side by side, as large as the screen allows (16:9, whole 16 px blocks for the
+// hardware decoder), centred under the header.
 static void make_cams(int n)
 {
     lv_obj_clean(s_cams_row);
     s_ncams = n < 0 ? 0 : n > MAX_CAMS ? MAX_CAMS : n;
     if (!s_ncams) return;
-    s_cam_w = s_ncams == 1 ? 860 : (UI_W - 80 - 24) / 2;
-    s_cam_h = s_cam_w * 9 / 16;
-    if (s_cam_h > 500) s_cam_h = 500;
+    s_cam_w = s_ncams == 1 ? 1184 : 608;
+    s_cam_h = s_ncams == 1 ? 672 : 336;
+    lv_obj_align(s_cams_row, LV_ALIGN_TOP_MID, 0, HEAD_H + (UI_H - HEAD_H - s_cam_h) / 2);
     for (int i = 0; i < s_ncams; i++) {
         s_cam[i] = ui_pic(s_cams_row, s_cam_w, s_cam_h, icon(IC_CAMERA, 96));
         s_cam_img[i] = ui_pic_img(s_cam[i]);
@@ -192,7 +201,7 @@ void ui_alert_build(void)
     // header: bell, "Doorbell", where, how long ago
     lv_obj_t *head = ui_flex(s_ring, LV_FLEX_FLOW_ROW, 22);
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_pos(head, 40, 28);
+    lv_obj_set_pos(head, EDGE, 18);
     lv_obj_t *bell = lv_image_create(head);
     lv_image_set_src(bell, icon(IC_BELL, 72));
     lv_obj_set_style_image_recolor(bell, lv_color_hex(C_WARN), 0);
@@ -202,25 +211,26 @@ void ui_alert_build(void)
     lv_obj_set_flex_align(l1, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
     ui_label(l1, F_H1, C_TEXT, "Doorbell");
     s_ring_where = ui_label(l1, F_TITLE, C_ACCENT, "");
+    ui_dots(s_ring_where);
+    lv_obj_set_style_max_width(s_ring_where, 360, 0);
     s_ring_ago = ui_label(txt, F_BODY, C_MUTED, "");
 
     // the cameras, centred (make_cams fills the row)
     s_cams_row = ui_flex(s_ring, LV_FLEX_FLOW_ROW, 24);
-    lv_obj_align(s_cams_row, LV_ALIGN_TOP_MID, 0, 140);
 
-    // buttons
-    lv_obj_t *btns = ui_flex(s_ring, LV_FLEX_FLOW_ROW, 30);
-    lv_obj_align(btns, LV_ALIGN_BOTTOM_MID, 0, -40);
+    // buttons, top right
+    lv_obj_t *btns = ui_flex(s_ring, LV_FLEX_FLOW_ROW, 20);
+    lv_obj_align(btns, LV_ALIGN_TOP_RIGHT, -EDGE, 16);
     s_open = ui_btn(btns, LV_SYMBOL_HOME, "Hold to open", NULL, NULL);
     lv_obj_set_style_bg_color(s_open, lv_color_hex(C_GOOD), 0);
     lv_obj_set_style_text_color(s_open, lv_color_hex(0x08140c), 0);
     lv_obj_set_style_pad_ver(s_open, 24, 0);
-    lv_obj_set_width(s_open, 340);
+    lv_obj_set_width(s_open, 250);
     lv_obj_add_event_cb(s_open, open_cb, LV_EVENT_LONG_PRESSED, NULL);
     lv_obj_add_event_cb(s_open, open_cb, LV_EVENT_SHORT_CLICKED, NULL);
     lv_obj_t *done = ui_btn(btns, LV_SYMBOL_CLOSE, "Done", done_cb, NULL);
     lv_obj_set_style_pad_ver(done, 24, 0);
-    lv_obj_set_width(done, 340);
+    lv_obj_set_width(done, 180);
 
     // ---- smoke ----
     s_smoke = ui_box(s_root);
@@ -235,8 +245,8 @@ void ui_alert_build(void)
     lv_image_set_src(flame, icon(IC_FLAME, 140));
     lv_obj_set_style_image_recolor(flame, lv_color_hex(0xffffff), 0);
     lv_obj_set_style_image_recolor_opa(flame, LV_OPA_COVER, 0);
-    ui_label(sc, F_BIG, 0xffffff, "ALARM");
-    s_smoke_text = ui_label(sc, F_H1, 0xffffff, "");
+    ui_label(sc, F_H1, 0xffd0d0, "ALARM");
+    s_smoke_text = ui_label(sc, F_BIG, 0xffffff, "");   // where: readable from across the room
     lv_label_set_long_mode(s_smoke_text, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(s_smoke_text, UI_W - 200);
     lv_obj_set_style_text_align(s_smoke_text, LV_TEXT_ALIGN_CENTER, 0);

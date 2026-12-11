@@ -612,8 +612,11 @@ static void detectors_cb(int st, char *body, size_t len, void *ctx)
         }
         lv_obj_t *nm = ui_label(r, F_TILE, C_TEXT, room[0] ? room : "No room");
         lv_obj_set_width(nm, DET_W - 28);
-        lv_obj_set_height(nm, 44);
         ui_dots(nm);
+        // two lines: where a detector hangs must be readable at once ("Basement - Office - Hall")
+        int32_t two = 2 * lv_font_get_line_height(F_TILE) + lv_obj_get_style_text_line_space(nm, LV_PART_MAIN);
+        lv_obj_set_style_max_height(nm, two, 0);
+        lv_obj_set_height(nm, two);
         lv_obj_align(nm, LV_ALIGN_TOP_LEFT, 0, 40);
         char st[120];
         snprintf(st, sizeof(st), "%s", alarm ? "SMOKE!" : !avail ? "Unavailable" : notes[0] ? notes : "Clear");
