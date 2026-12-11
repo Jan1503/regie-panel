@@ -388,18 +388,32 @@ static lv_obj_t *tile_title(lv_obj_t *t)
     return NULL;
 }
 
+// The running label went with its tile. lv_obj_is_valid() is no help for a deleted one: in LVGL 9.6 it walks up
+// the parents of the freed object, which crashed the panel.
+static void ticker_gone(lv_event_t *e)
+{
+    ui_ticker_t *t = lv_event_get_user_data(e);
+    if (t->lbl == lv_event_get_target_obj(e)) t->lbl = NULL;
+}
+
+static void ticker_stop(ui_ticker_t *t)
+{
+    if (!t->lbl) return;
+    lv_obj_remove_event_cb_with_user_data(t->lbl, ticker_gone, t);
+    lv_label_set_long_mode(t->lbl, LV_LABEL_LONG_MODE_DOTS);
+    t->lbl = NULL;
+}
+
 void ui_ticker_reset(ui_ticker_t *t)
 {
-    if (t->lbl && lv_obj_is_valid(t->lbl)) lv_label_set_long_mode(t->lbl, LV_LABEL_LONG_MODE_DOTS);
-    t->lbl = NULL;
+    ticker_stop(t);
     t->i = -1;
 }
 
 // A label runs only when its text is wider than it (LVGL starts no animation otherwise).
 void ui_ticker_step(ui_ticker_t *t)
 {
-    if (t->lbl && lv_obj_is_valid(t->lbl)) lv_label_set_long_mode(t->lbl, LV_LABEL_LONG_MODE_DOTS);
-    t->lbl = NULL;
+    ticker_stop(t);
     if (!t->grid || lv_obj_is_hidden(t->grid)) return;
     int n = (int)lv_obj_get_child_count(t->grid);
     lv_area_t g;
@@ -417,6 +431,7 @@ void ui_ticker_step(ui_ticker_t *t)
         if (lv_anim_get(l, NULL)) {
             t->lbl = l;
             t->i = i;
+            lv_obj_add_event_cb(l, ticker_gone, LV_EVENT_DELETE, t);
             return;
         }
         lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
