@@ -18,6 +18,9 @@ It is the control room for [verpixeld](https://github.com/Jan1503/verpixeld), on
 
 - The doorbell takes over the screen: both cameras, a gong, hold to open. A smoke alarm does too, with room and beeps.
   Both sound at full volume, also when the panel is muted; music pauses for them and goes on at its own volume.
+- With several LED walls, the name next to the page title is the wall Regie controls. A tap shows a live picture of
+  each to choose another one; layouts, queue, volume and the live picture follow. The sound Regie plays does not: it is
+  set in verpixeld, and the name says so when it comes from another wall.
 - It is also a sound output: [PixTone](https://github.com/Jan1503/pixtone) audio over UDP, with a jitter buffer for Wi-Fi.
 - The screensaver shows the wall picture, the cover with a spectrum, or a clock.
 
@@ -59,7 +62,8 @@ curl -H "Expect:" --data-binary @build/regie.bin http://<panel>:5000/update
 ```
 
 On the first start, join a Wi-Fi under More. Then add the panel in verpixeld under Settings → Panels: verpixeld finds
-it by its `/status` on port 5000 (`"kind":"verpixeld-audio"`, `"board":"p4"`) and tells it its own address.
+it by its `/status` on port 5000 (`"kind":"verpixeld-audio"`, `"board":"p4"`) and tells it its own address. An address
+set by hand under More → Servers replaces computer and port only; which wall it is always comes from verpixeld.
 
 `firmware/tools/devcon.py` takes screenshots and taps over the USB port, for work on the UI without a finger.
 

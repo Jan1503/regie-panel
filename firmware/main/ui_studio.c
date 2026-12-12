@@ -613,6 +613,8 @@ static void tick(void)
     }
 }
 
+static void wall_changed(void) { if (s_buf) clear_local(); }   // the drawing is on the former wall
+
 const page_def_t PAGE_STUDIO = {
-    .name = "Studio", .sym = LV_SYMBOL_EDIT, .build = build, .show = show, .tick = tick,
+    .name = "Studio", .sym = LV_SYMBOL_EDIT, .build = build, .show = show, .tick = tick, .wall = wall_changed,
 };

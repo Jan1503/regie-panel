@@ -852,7 +852,7 @@ static void name_done(const char *v)
 
 static void vp_cb(lv_event_t *e)
 {
-    ui_entry("verpixeld address (empty: what verpixeld sends)", g_set.vp_url, "Save", vp_done, NULL);
+    ui_entry("verpixeld address, e.g. https://host:5006 (empty: what verpixeld sends)", g_set.vp_url, "Save", vp_done, NULL);
 }
 
 static void cam_cb(lv_event_t *e)

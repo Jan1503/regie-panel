@@ -10,7 +10,7 @@ typedef struct {
     char saver_mode[8];     // "auto" (wall, cover for music), "clock", "wall"
     bool saver_spectrum;
     char name[33];          // label in verpixeld's board list; "" = p4-xxxxxx
-    char vp_url[96];        // verpixeld by hand ("https://192.168.1.10:5006"); "" = what VAPI says
+    char vp_url[96];        // verpixeld's computer by hand ("https://192.168.1.10:5006"); "" = what VAPI says
     char cam_url[96];       // go2rtc by hand; "" = verpixeld's host, port 1984
     char weather_place[48]; // "" = no weather
     float weather_lat, weather_lon;

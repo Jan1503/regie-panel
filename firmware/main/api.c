@@ -50,17 +50,38 @@ static char *ps_strdup(const char *s)
     return d;
 }
 
+// Where the path starts in "https://host:5006/wall/hallway" (its end when there is none).
+static char *path_of(char *url)
+{
+    char *p = strstr(url, "://");
+    p = p ? p + 3 : url;
+    return p + strcspn(p, "/");
+}
+
+// An address set by hand replaces computer and port only. Which wall it is (the path, /wall/<id>) always comes from
+// verpixeld, or the panel could not change its wall. Any task: writes out alone.
+static void base_to(char *out, size_t cap)
+{
+    char sent[sizeof(g_host.api)];
+    host_lock();
+    strlcpy(sent, g_host.api, sizeof(sent));
+    host_unlock();
+    if (g_set.vp_url[0]) {
+        strlcpy(out, g_set.vp_url, cap);
+        if (sent[0]) {
+            *path_of(out) = 0;
+            strlcat(out, path_of(sent), cap);
+        }
+    } else {
+        strlcpy(out, sent, cap);
+    }
+    size_t n = strlen(out);
+    while (n && out[n - 1] == '/') out[--n] = 0;
+}
+
 const char *api_base(void)
 {
-    if (g_set.vp_url[0]) {
-        strlcpy(s_base, g_set.vp_url, sizeof(s_base));
-    } else {
-        host_lock();
-        strlcpy(s_base, g_host.api, sizeof(s_base));
-        host_unlock();
-    }
-    size_t n = strlen(s_base);
-    while (n && s_base[n - 1] == '/') s_base[--n] = 0;
+    base_to(s_base, sizeof(s_base));
     return s_base;
 }
 
@@ -73,7 +94,7 @@ bool api_url(const char *path, char *url, size_t cap)
         return true;
     }
     char base[200];
-    strlcpy(base, api_base(), sizeof(base));
+    base_to(base, sizeof(base));
     if (!base[0]) return false;
     snprintf(url, cap, "%s%s", base, path);
     return true;

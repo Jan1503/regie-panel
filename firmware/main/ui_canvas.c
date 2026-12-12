@@ -626,6 +626,8 @@ static void close_cb(lv_event_t *e)
     if (s_after) s_after();
 }
 
+void canvas_editor_close(void) { if (s_ed) lv_obj_set_hidden(s_ed, true); }
+
 static void reload_cb(lv_event_t *e) { ed_load(); }
 
 static void build(void)

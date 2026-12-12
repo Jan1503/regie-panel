@@ -22,6 +22,8 @@ typedef struct {
     void (*hide)(void);       // another page came
     void (*tick)(void);       // 4 times a second while visible
     void (*host)(void);       // verpixeld's panel data changed (any page)
+    void (*wall)(void);       // the panel controls another wall now: drop what belongs to the former one. show()
+                              // follows for the visible page; pages that load in show() need nothing here
 } page_def_t;
 
 enum { P_PLAY, P_HOME, P_FAVS, P_RADIO, P_MUSIC, P_LIBRARY, P_WALL, P_STUDIO, P_CAMS, P_MORE, P_COUNT };
@@ -116,6 +118,12 @@ void saver_show(bool on);
 void saver_tick(void);
 
 void ui_more_wifi_changed(void);
+
+// Which wall this panel controls (ui_walls.c)
+void ui_walls_build(lv_obj_t *bar);  // the chip in the top bar, and the window to choose
+void ui_walls_tick(void);            // once a second
+void ui_walls_changed(void);         // another wall's address came: closes the window, asks again
+void ui_walls_close(void);
 
 // Doorbell and smoke alarm over everything (ui_alert.c), from verpixeld's VALR.
 void ui_alert_build(void);

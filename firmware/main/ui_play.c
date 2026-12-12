@@ -415,7 +415,13 @@ static void hide(void)
 static void tick(void) { update(); }
 static void host_changed(void) { if (ui_page() == P_PLAY) update(); }
 
+static void wall_changed(void)
+{
+    s_pic_key[0] = s_track_key[0] = 0;   // ask again, also for the same title
+    s_ntracks = 0;
+}
+
 const page_def_t PAGE_PLAY = {
     .name = "Play", .sym = LV_SYMBOL_PLAY, .full = true,
-    .build = build, .show = show, .hide = hide, .tick = tick, .host = host_changed,
+    .build = build, .show = show, .hide = hide, .tick = tick, .host = host_changed, .wall = wall_changed,
 };

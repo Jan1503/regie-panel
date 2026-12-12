@@ -489,8 +489,11 @@ static void build_top(void)
     s_top = ui_box(lv_screen_active());
     lv_obj_set_size(s_top, PAGE_W, TOP_H);
     lv_obj_set_pos(s_top, RAIL_W, 0);
-    s_title = ui_label(s_top, F_TITLE, C_TEXT, "");
-    lv_obj_align(s_title, LV_ALIGN_LEFT_MID, PAD + 4, 0);
+    lv_obj_t *left = ui_flex(s_top, LV_FLEX_FLOW_ROW, 22);
+    lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_align(left, LV_ALIGN_LEFT_MID, PAD + 4, 0);
+    s_title = ui_label(left, F_TITLE, C_TEXT, "");
+    ui_walls_build(left);
 
     lv_obj_t *right = ui_flex(s_top, LV_FLEX_FLOW_ROW, 22);
     lv_obj_set_flex_align(right, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -965,8 +968,39 @@ void ui_saver(bool on)
 {
     if (on == s_saver) return;
     s_saver = on;
+    if (on) ui_walls_close();
     saver_show(on);
     if (!on) lv_display_trigger_activity(NULL);
+}
+
+// ---- another wall -------------------------------------------------------------------------------
+
+// verpixeld sends the address of the wall that controls this panel. A new one is another wall: what the pages know
+// belongs to the former one. The visible page loads a moment later, after answers that were still on their way.
+static void wall_check(void)
+{
+    static char base[200];
+    static int wait;
+    if (wait && --wait == 0) {
+        if (k_pages[s_page]->show) k_pages[s_page]->show();
+        ui_walls_changed();
+    }
+    const char *now = api_base();
+    if (!now[0] || !strcmp(now, base)) return;
+    bool first = !base[0];
+    strlcpy(base, now, sizeof(base));
+    if (first) return;
+    ESP_LOGI(TAG, "another wall: %s", base);
+    lv_obj_set_hidden(s_pick, true);   // a choice or an entry was for the former wall
+    s_entry_done = s_entry_typed = NULL;
+    ui_entry_close();
+    uint32_t gen = s_queue.gen + 1;
+    memset(&s_queue, 0, sizeof(s_queue));
+    s_queue.gen = gen;
+    s_vol_busy_until = 0;
+    for (int i = 0; i < P_COUNT; i++)
+        if (s_built[i] && k_pages[i]->wall) k_pages[i]->wall();
+    wait = 6;   // x 125 ms
 }
 
 // ---- timer --------------------------------------------------------------------------------------
@@ -981,6 +1015,9 @@ static void tick_cb(lv_timer_t *t)
         s_wifi_changed = false;
         ui_more_wifi_changed();
     }
+    g_where = "tick: walls";
+    wall_check();
+    if (n % 8 == 4) ui_walls_tick();
     uint32_t ver = g_host.version;
     if (ver != s_host_ver) {
         s_host_ver = ver;

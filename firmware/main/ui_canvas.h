@@ -8,3 +8,4 @@ void canvas_pick_content(const char *canvas, void (*after)(void));
 // The canvas editor over the whole screen: the wall to scale, canvases to drag and size, add, remove, order,
 // show/hide, opacity, content, save as layout. after runs when it closes (may be NULL).
 void canvas_editor_open(void (*after)(void));
+void canvas_editor_close(void);   // without after: the panel controls another wall now

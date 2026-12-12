@@ -932,6 +932,20 @@ static void host_changed(void)
     if (ui_page() == P_WALL) render_layouts();
 }
 
+static void wall_changed(void)
+{
+    canvas_editor_close();
+    cJSON **const all[] = { &s_saved, &s_night_cfg, &s_content, &s_stack };
+    for (int i = 0; i < 4; i++) {
+        cJSON_Delete(*all[i]);
+        *all[i] = NULL;
+    }
+    lv_obj_clean(s_layouts);
+    lv_obj_clean(s_running);
+    ui_empty(s_layouts, "Loading\xE2\x80\xA6");
+    lv_obj_set_hidden(s_night, true);
+}
+
 const page_def_t PAGE_WALL = {
-    .name = "Wall", .ic = IC_WALL, .build = build, .show = show, .tick = tick, .host = host_changed,
+    .name = "Wall", .ic = IC_WALL, .build = build, .show = show, .tick = tick, .host = host_changed, .wall = wall_changed,
 };

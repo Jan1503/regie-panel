@@ -11,7 +11,9 @@
 typedef void (*api_cb_t)(int status, char *body, size_t len, void *ctx);
 
 void api_init(void);
-const char *api_base(void);     // verpixeld's address ("https://192.168.1.10:5006"), "" while unknown
+// The address of the wall this panel controls ("https://192.168.1.10:5006", with several walls also
+// "https://192.168.1.10:5006/wall/hallway"), "" while unknown. LVGL lock held; other tasks use api_url.
+const char *api_base(void);
 bool api_ready(void);
 
 // path: "/api/..." on verpixeld, or a full http(s) URL. cb may be NULL.

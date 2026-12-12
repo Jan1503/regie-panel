@@ -590,6 +590,8 @@ static void show(void) { show_view(s_view); }
 
 static void host_changed(void) { if (ui_page() == P_RADIO) update_air(); }
 
+static void wall_changed(void) { s_now_url[0] = s_air_title[0] = 0; }
+
 const page_def_t PAGE_RADIO = {
-    .name = "Radio", .ic = IC_RADIO, .build = build, .show = show, .tick = tick, .host = host_changed,
+    .name = "Radio", .ic = IC_RADIO, .build = build, .show = show, .tick = tick, .host = host_changed, .wall = wall_changed,
 };
